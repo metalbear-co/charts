@@ -6985,6 +6985,11 @@ spec:
                     items:
                       type: string
                     type: array
+                  genericBranchNames:
+                    description: Generic branch database names to use for this session.
+                    items:
+                      type: string
+                    type: array
                   mariadbBranchNames:
                     description: MariaDB branch database names to use for this session.
                     items:
@@ -11693,11 +11698,29 @@ spec:
                       type: integer
                     apiVersion:
                       type: string
+                    deletedQueues:
+                      description: |-
+                        Temporary queues of the workload's last split that its teardown deleted while they still
+                        held messages, or without being able to count them, as `<kind> queue <name> (<n>
+                        messages)` or `(unknown number of messages)`. Their messages are gone. Empty after a
+                        clean teardown.
+                      items:
+                        type: string
+                      type: array
                     keptQueues:
                       description: |-
-                        Temporary queues the workload had not consumed when its last split was torn down, as
-                        `<kind> queue <name> (<n> messages)`, or `<kind> queue <name> (unknown number of
-                        messages)` when teardown couldn't count them. Empty after a clean teardown.
+                        Temporary queues of the workload's last split that its teardown left in place, one entry
+                        each:
+
+                        - `<kind> queue <name> (<n> messages)`, or `(unknown number of messages)` when teardown
+                          couldn't count them: a queue kept, which is deleted once it is empty.
+                        - The same, followed by `, which its cleanup record deletes with whatever it holds once no
+                          patched pod is left`: a queue left to its cleanup record, as a Kafka fallback topic is.
+
+                        A teardown that did not finish deleting the split's temporary queues leaves a single entry
+                        instead, which names no queue and says that which of them are left is unknown. Every entry
+                        of a teardown that did not get every target pod replaced ends in `, which target pods that
+                        were not replaced may still read`. Empty after a clean teardown.
                       items:
                         type: string
                       type: array

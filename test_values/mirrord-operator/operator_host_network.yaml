@@ -1,0 +1,9 @@
+operator:
+  hostNetwork: true
+  port: 8543
+
+license:
+  file:
+    secret: mirrord-operator-license
+    data:
+      license.pem: "DOESN'TNEEDTOBOOTSOITCANBEINVALID"

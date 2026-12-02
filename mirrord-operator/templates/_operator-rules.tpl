@@ -862,6 +862,21 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   verbs:
   - create
   - delete
+# A preview with `spec.autoscale` copies its target's HorizontalPodAutoscaler onto its own
+# Deployment (`operator-preview-env`'s `autoscale` module): `list` finds the target's, and every
+# preview reads it to tell the user when the target autoscales while the preview doesn't;
+# `get`, `create` and `update` write the copy, which a respawned task rewrites in place; `delete`
+# removes a copy the session no longer needs, and the owner reference deletes it with the session.
+- apiGroups:
+  - autoscaling
+  resources:
+  - horizontalpodautoscalers
+  verbs:
+  - get
+  - list
+  - create
+  - update
+  - delete
 - apiGroups:
   - apps
   resources:

@@ -118,6 +118,38 @@ login.
 {{- end -}}
 {{- end }}
 
+{{/*
+Fail when a host-network operator uses a port below 1024. The non-root operator can bind such a
+port only with the `net.ipv4.ip_unprivileged_port_start` sysctl, and the API server rejects that
+sysctl on host-network pods. The render fails, with a message that says how to fix the values,
+because Helm would otherwise apply the other objects, such as the Service and the APIServices, and
+leave the release half-applied.
+
+The Kafka splitting sidecar is not supported on the host network: its API has no authentication
+and listens on 127.0.0.1, which on the host network belongs to the whole node.
+*/}}
+{{- define "mirrord-operator.validateHostNetwork" -}}
+{{- if and .Values.operator.hostNetwork (lt (int .Values.operator.port) 1024) -}}
+{{- fail (printf `operator.hostNetwork is true, but operator.port is %s. On the host network, the operator needs a port from 1024 to 65535.
+
+The operator runs as a non-root user with every capability dropped, so it can bind a port below 1024 only when the pod lowers net.ipv4.ip_unprivileged_port_start, and Kubernetes rejects that sysctl for host-network pods.
+
+To fix this:
+1. Pick a port from 1024 to 65535 that no other process on the nodes uses.
+2. Set operator.port to that port in your values file.
+3. Run the helm command again.
+
+The node security group must also allow the control plane to reach the nodes on that port. The chart does not check this.` (toJson .Values.operator.port)) -}}
+{{- end -}}
+{{- if and .Values.operator.hostNetwork .Values.operator.kafkaSplitting .Values.operator.kafkaSplittingSidecar.enabled -}}
+{{- fail `operator.hostNetwork does not support the Kafka splitting sidecar.
+
+The sidecar's API has no authentication and listens on 127.0.0.1, which on the host network belongs to the whole node.
+
+To fix this, set operator.kafkaSplittingSidecar.enabled or operator.hostNetwork to false.` -}}
+{{- end -}}
+{{- end }}
+
 {{/* Host part of sso.url, the Ingress host. */}}
 {{- define "mirrord-operator.ssoHost" -}}
 {{- regexReplaceAll "^https://([^/:?#]+).*$" .Values.sso.url "${1}" -}}
@@ -353,6 +385,7 @@ true
   verbs:
   - create
 # `mirrord subscribe` streams interception events for a session over an SSE watch.
+# The operator limits the stream to the events of workloads the caller may `get`.
 - apiGroups:
   - operator.metalbear.co
   resources:

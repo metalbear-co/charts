@@ -86,6 +86,65 @@ extraObjects:
 These resources are owned by the Helm release and are removed when the release is uninstalled.
 
 
+### Running the operator on the host network
+
+The Kubernetes API server calls the operator through the `v1.operator.metalbear.co` and
+`v1alpha1.operator.metalbear.co` `APIService` objects and, with queue splitting, through a mutating
+webhook. Those calls fail when the control plane cannot reach the IP addresses of pods. This
+happens on EKS with an overlay CNI such as Calico: the managed control plane only reaches
+addresses that the VPC routes, and the VPC does not route the overlay pod network. The
+`APIService` then reports `FailedDiscoveryCheck`, for example:
+
+```text
+failing or missing response from https://10.244.12.34:443/apis/operator.metalbear.co/v1: ... Address is not allowed
+```
+
+With `operator.hostNetwork: true`, the operator pod runs on the network of its node, so the API
+server calls it on the node's IP address. Leave the option off when the control plane can reach
+the IP addresses of pods, for example on EKS with the Amazon VPC CNI.
+
+```yaml
+operator:
+  hostNetwork: true
+  port: 8443
+```
+
+Before you turn it on:
+
+1. Set `operator.port` to a port from 1024 to 65535 that no other process on the nodes uses, for
+   example 8443 on EKS. Avoid 10250 (the `kubelet`) and 9443 (the AWS Load Balancer Controller
+   webhook). The chart refuses to render with a port below 1024.
+2. The node security group must allow the control plane to reach the nodes on `operator.port`.
+3. Make sure that the operator's namespace allows host-network pods. The Pod Security `baseline`
+   and `restricted` levels reject them.
+
+If you added `hostNetwork` to the Deployment by hand, set `operator.hostNetwork: true` and
+`operator.port` in the same upgrade that replaces your patch.
+
+#### Ports on the node
+
+On the host network, every port that the operator listens on is a port of its node, and must be
+free there:
+
+* `operator.port`.
+* 4980, the preview environment gateway, while `operator.previewEnv` is on (the default).
+* `operator.temporalProxy.port` (7233 by default), with `operator.temporalSplitting`.
+* 9000, the metrics endpoint, with `operator.metrics`.
+
+Each replica needs a node of its own. An upgrade starts the new pod before it stops the old one, so
+it also needs a node that has the ports free. Otherwise, the new pod stays Pending and the old pod
+keeps serving.
+
+#### Security
+
+On the host network, `operator.port`, 4980 (the preview environment gateway),
+`operator.temporalProxy.port` and 9000 (the metrics endpoint) can be reached on the IP address of
+every node that runs an operator pod, by anything that the node security group lets in. The Temporal
+proxy and the metrics endpoint don't authenticate their clients, and the Temporal proxy forwards
+requests with the operator's own Temporal credentials. So allow `operator.temporalProxy.port` and
+9000 in the node security group only from the places that need them. The preview environment
+gateway requires a client certificate.
+
 ### SQS queue splitting
 
 #### IAM Role for the operator's service account

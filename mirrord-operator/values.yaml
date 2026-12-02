@@ -249,6 +249,8 @@ operator:
   # Microsoft license terms for the SQL Server edition that image runs. The default image
   # runs SQL Server Developer, which is licensed for non-production use only:
   # https://go.microsoft.com/fwlink/?linkid=857698
+  # For namespaces that enforce the `restricted` Pod Security Standard, see the MSSQL note on
+  # `podSecurityContext` in the `pgBranchConfig` example below.
   mssqlBranching: false
   # Has to be set to `true` in order to use the Redis database branching feature.
   redisBranching: false
@@ -790,7 +792,9 @@ operator:
   ##
   ## brokerPod:
   ##   # Any Kafka image configured through `KAFKA_` environment variables, like `apache/kafka`.
-  ##   image: "docker.io/apache/kafka:4.4.0"
+  ##   # Defaults to `docker.io/apache/kafka:4.4.0`; setting it, even to that image, makes it a
+  ##   # custom image for the security contexts below.
+  ##   image: "registry.example.com/kafka:4.4.0-custom"
   ##   imagePullSecrets:
   ##     - name: "kafka-registry-secret"
   ##   imagePullPolicy: "IfNotPresent"
@@ -803,6 +807,24 @@ operator:
   ##       memory: "1Gi"
   ##     limits:
   ##       memory: "1Gi"
+  ##   # Security contexts of the broker pod and its container, in plain Kubernetes shapes.
+  ##   # With the default image, the container runs as uid 1000, the `appuser` of
+  ##   # `apache/kafka`, as non-root with privilege escalation off, every capability dropped
+  ##   # and the `RuntimeDefault` seccomp profile, which a namespace enforcing the `restricted`
+  ##   # Pod Security Standard admits; a field set in `securityContext` wins over that default
+  ##   # and a field left unset keeps it, with objects such as `capabilities` replaced whole.
+  ##   # With a custom `image`, the container gets only what is set here. An `fsGroup` without
+  ##   # `fsGroupChangePolicy` gets `OnRootMismatch`. For example, for a custom image whose
+  ##   # user is uid 1001 in a `restricted` namespace:
+  ##   podSecurityContext:
+  ##     runAsUser: 1001
+  ##     runAsNonRoot: true
+  ##     seccompProfile:
+  ##       type: RuntimeDefault
+  ##   securityContext:
+  ##     allowPrivilegeEscalation: false
+  ##     capabilities:
+  ##       drop: ["ALL"]
   ## # Partitions of every topic created on a branch broker.
   ## partitions: 1
   ## # Broker configs of every branch broker. The operator's own listener, KRaft, storage,
@@ -882,12 +904,21 @@ operator:
   # nodeSelector:
   #   kubernetes.io/os: linux
 
+  # Runs the operator pod on the network of its node (`hostNetwork: true`, with
+  # `dnsPolicy: ClusterFirstWithHostNet`). Turn this on when the Kubernetes API server cannot
+  # reach pod IPs, for example on EKS with an overlay CNI like Calico.
+  # Needs `operator.port` from 1024 to 65535 that no other process on the nodes uses, and the
+  # control plane allowed to reach the nodes on that port. Each replica needs a node of its own.
+  # Not supported with `operator.kafkaSplittingSidecar.enabled`. The chart README ("Running the operator on the host network") lists the details.
+  hostNetwork: false
+
   # Port for operator to listen on. If you can't listen on 443 due to privilege issues
   # you can change this to 3000/8443 or whatever you want - just make sure that nodes
   # can communicate on that port if it doesn't work then.
   # The operator binds the kube API on IPv6 (`[::]`) by default, with an IPv4
   # (`0.0.0.0`) fallback on the same port — set `OPERATOR_ADDR` /
   # `OPERATOR_FALLBACK_ADDR` directly if you need to override either side.
+  # With `operator.hostNetwork: true`, the port must be from 1024 to 65535.
   port: 443
 
   copyTarget:
@@ -917,6 +948,8 @@ operator:
   ##       registry: "custom-flyway-registry"
   ##     liquibase:
   ##       # Defaults to `liquibase/liquibase:4.33`; a registry here is used with the tag `4.33`.
+  ##       # Upstream 4.33 has open CVEs (bundled JRE, jackson-databind) and no fixed 4.x release;
+  ##       # point this at a registry that serves a patched build under the tag `4.33`.
   ##       registry: "custom-liquibase-registry"
   ##   imagePullSecrets:
   ##     - name: "mysql-registry-secret"
@@ -980,6 +1013,8 @@ operator:
   ##       registry: "custom-flyway-registry"
   ##     liquibase:
   ##       # Defaults to `liquibase/liquibase:4.33`; a registry here is used with the tag `4.33`.
+  ##       # Upstream 4.33 has open CVEs (bundled JRE, jackson-databind) and no fixed 4.x release;
+  ##       # point this at a registry that serves a patched build under the tag `4.33`.
   ##       registry: "custom-liquibase-registry"
   ##   imagePullSecrets:
   ##     - name: "mariadb-registry-secret"
@@ -1038,6 +1073,8 @@ operator:
   ##       registry: "custom-flyway-registry"
   ##     liquibase:
   ##       # Defaults to `liquibase/liquibase:4.33`; a registry here is used with the tag `4.33`.
+  ##       # Upstream 4.33 has open CVEs (bundled JRE, jackson-databind) and no fixed 4.x release;
+  ##       # point this at a registry that serves a patched build under the tag `4.33`.
   ##       registry: "custom-liquibase-registry"
   ##   # Environment for container-flavor migration Jobs. `inherit` (default true) hands the
   ##   # Job the target container's env and envFrom, so an app image boots the same way its
@@ -1092,6 +1129,45 @@ operator:
   ##               - key: "kubernetes.io/arch"
   ##                 operator: "In"
   ##                 values: ["amd64"]
+  ##   # Security contexts of the branch database pod and the branch's copy and migration Job
+  ##   # pods, in plain Kubernetes shapes, e.g. to admit them in a namespace that enforces the
+  ##   # `restricted` Pod Security Standard. Containers that run the operator's image already
+  ##   # run as non-root, without privilege escalation, with every capability dropped, the
+  ##   # RuntimeDefault seccomp profile and a read-only root filesystem. MSSQL's mssql-tools
+  ##   # containers get the same but `runAsNonRoot`, since older mssql-tools images run as root.
+  ##   # The database image and the Job images keep their own defaults unless set here.
+  ##   # The operator-image containers keep their `runAsNonRoot`: a pod-level `runAsUser: 0`
+  ##   # leaves them on the operator image's user, while a container-level `runAsUser: 0` here
+  ##   # also needs `runAsNonRoot: false`.
+  ##   # For MSSQL under the `restricted` standard, set `podSecurityContext.runAsUser: 10001`
+  ##   # (the SQL Server image's `mssql` user, which the kubelet can't check by name) with
+  ##   # `runAsNonRoot: true`, and in `securityContext` add `NET_BIND_SERVICE` after dropping
+  ##   # `ALL`: the `sqlservr` binary carries that file capability and fails to start without it.
+  ##   # `podSecurityContext` goes on the branch pod and the Job pods, over the context some
+  ##   # dialects need for their data volume (an `fsGroup` on MSSQL and DynamoDB).
+  ##   # `securityContext` goes on every container of those pods, init containers and sidecars
+  ##   # included, over each container's own. A field set here wins and a field left unset
+  ##   # keeps the operator's value; objects such as `seccompProfile` are replaced whole. An
+  ##   # `fsGroup` without `fsGroupChangePolicy` gets `OnRootMismatch`. A profile inherits
+  ##   # each of the two from `dbPod` on its own when it leaves that one unset. Available on
+  ##   # every `<db>BranchConfig`.
+  ##   # `readOnlyRootFilesystem: true` breaks PostgreSQL, which writes its socket to
+  ##   # `/run/postgresql`, and archive migration Jobs, which unpack into `/tmp/migrations`.
+  ##   # An `fsGroup` also makes CockroachDB's source TLS key group-readable, which the
+  ##   # `cockroach` CLI refuses.
+  ##   # This example is PostgreSQL's (the `postgres` image's uid and gid 999); other images
+  ##   # need their own uid, see the MSSQL note above.
+  ##   podSecurityContext:
+  ##     runAsUser: 999
+  ##     runAsGroup: 999
+  ##     runAsNonRoot: true
+  ##     fsGroup: 999
+  ##     seccompProfile:
+  ##       type: RuntimeDefault
+  ##   securityContext:
+  ##     allowPrivilegeEscalation: false
+  ##     capabilities:
+  ##       drop: ["ALL"]
   ##   # How the branch pod's data and init (dump) volumes are backed. By default each
   ##   # branch gets its own PersistentVolumeClaims on the cluster's default StorageClass,
   ##   # deleted together with the branch; on clusters without a default StorageClass,
@@ -1158,11 +1234,12 @@ operator:
   ## defaults, not the values from the default `dbPod`. Available on every
   ## `<db>BranchConfig`.
   ##
-  ## `allowedImages` is the one field a profile inherits when it does not set its own
-  ## list, because an unset list means "any image is allowed" and a profile added for an
-  ## unrelated reason should not quietly widen your image policy. Set
-  ## `allowedImages: ["*"]` in a profile to allow anything on purpose, or `[]` to allow
-  ## no user-supplied images at all.
+  ## A profile inherits `allowedImages`, `copyDeadlineSecs`, `podSecurityContext` and
+  ## `securityContext` from the default `dbPod` when it does not set its own. An unset
+  ## `allowedImages` means "any image is allowed," and unset security contexts let the
+  ## pods run as their images do, so a profile added for an unrelated reason should not
+  ## quietly widen your image or security policy. Set `allowedImages: ["*"]` in a profile
+  ## to allow anything on purpose, or `[]` to allow no user-supplied images at all.
   ##
   ## profiles:
   ##   team-analytics:
@@ -1259,10 +1336,11 @@ operator:
   ## `"profile": "<name>"` in their mirrord config; without it, the top-level
   ## dbPod applies. A profile is a complete dbPod (same fields as above), not an
   ## overlay - fields left unset get the built-in defaults, never the top-level
-  ## values. The exception is `allowedImages`, which a profile inherits unless it
-  ## sets its own list, so adding a profile never quietly widens your image policy;
-  ## use `allowedImages: ["*"]` to allow anything on purpose, or `[]` to allow no
-  ## user-supplied images. Every <db>BranchConfig supports `profiles`, not just Redis.
+  ## values. The exceptions are `allowedImages`, `copyDeadlineSecs`,
+  ## `podSecurityContext` and `securityContext`, which a profile inherits unless it
+  ## sets its own, so adding a profile never quietly widens your image or security
+  ## policy; use `allowedImages: ["*"]` to allow anything on purpose, or `[]` to allow
+  ## no user-supplied images. Every <db>BranchConfig supports `profiles`, not just Redis.
   ##
   ## profiles:
   ##   tls-baseline:

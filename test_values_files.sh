@@ -35,6 +35,25 @@ assert_rendered_env() {
   fi
 }
 
+# The chart's `fail` checks have to stop a bad value before Helm applies anything. If one of them
+# breaks, an install fails only later, when Kubernetes rejects the manifest, or not at all, so the
+# test asserts that `helm template` itself fails. The output must also contain `$1`, the check's
+# own message, because a render that fails for another reason would hide a broken check. The other
+# arguments go to `helm template`.
+assert_render_fails() {
+  expected=$1
+  shift
+  if output=$(helm template "$@" mirrord-operator ./mirrord-operator 2>&1); then
+    echo "chart rendered with $*, but must fail with '$expected'"
+    exit 1
+  fi
+  if ! echo "$output" | grep -q -- "$expected"; then
+    echo "chart failed to render with $* for another reason than '$expected':"
+    echo "$output"
+    exit 1
+  fi
+}
+
 # `$1` is the values file. `$2` is `yes` when queue splitting stays on. `list` and `delete` are
 # always required and are not limited to one name. `get` and `patch` on the chart-owned
 # configuration appear only while a splitting broker is on.
@@ -104,6 +123,20 @@ for file in test_values/mirrord-operator/*.yaml; do
   elif [ "$file" = "test_values/mirrord-operator/operator_openshift.yaml" ]; then
     echo "running with helm template"
     helm template -f "$file" mirrord-operator ./mirrord-operator > /dev/null
+    # OpenShift's restricted-v2 SCC, which the cleanup hook's service account runs under, rejects
+    # a uid outside the namespace's range, so the hook pins its user only off OpenShift. CI has
+    # no OpenShift cluster to show the guard working, and the OpenShift values only render here
+    # (the chart's SecurityContextConstraints kind doesn't exist outside OpenShift), so assert on
+    # the hook's Job.
+    echo "running with helm template and asserting the cleanup hook pins its user only off OpenShift"
+    if helm template -s templates/hooks.yaml -f "$file" mirrord-operator ./mirrord-operator | grep -q "runAsUser:"; then
+      echo "chart pinned the cleanup hook's runAsUser on OpenShift"
+      exit 1
+    fi
+    if ! helm template -s templates/hooks.yaml -f "$file" --set openshift=false mirrord-operator ./mirrord-operator | grep -q "runAsUser: 1000$"; then
+      echo "chart dropped the cleanup hook's runAsUser 1000 off OpenShift"
+      exit 1
+    fi
   elif [ "$file" = "test_values/mirrord-operator/operator_db_branch_allowed_images.yaml" ]; then
     # Rendering alone can't catch a silently dropped value (helm ignores values no template
     # consumes, and an absent allowedImages list allows every image), so assert the lists
@@ -124,6 +157,25 @@ for file in test_values/mirrord-operator/*.yaml; do
     for key in "tolerations:" "nodeSelector:" "affinity:" "karpenter.sh/nodepool: dev-pool"; do
       if ! echo "$rendered" | grep -q "$key"; then
         echo "chart dropped '$key' from the rendered pg-branch-config"
+        exit 1
+      fi
+    done
+  elif [ "$file" = "test_values/mirrord-operator/operator_db_branch_pod_security.yaml" ]; then
+    # The security contexts reach the operator only through the pg-branch-config and
+    # kafka-branch-config ConfigMap entries, which config-map.yaml renders whole, and only while
+    # their engine's flag is on. Assert both entries carry them, once per config.
+    echo "running with helm template and asserting rendered branch and broker pod security contexts"
+    rendered=$(helm template -s templates/config-map.yaml -f "$file" mirrord-operator ./mirrord-operator)
+    for key in "podSecurityContext:" "securityContext:"; do
+      count=$(echo "$rendered" | grep -c "^ *$key")
+      if [ "$count" -ne 2 ]; then
+        echo "expected '$key' in pg-branch-config and kafka-branch-config, rendered $count"
+        exit 1
+      fi
+    done
+    for key in "fsGroup: 999" "allowPrivilegeEscalation: false" "runAsUser: 1000"; do
+      if ! echo "$rendered" | grep -q "$key"; then
+        echo "chart dropped '$key' from the rendered branch configs"
         exit 1
       fi
     done
@@ -150,6 +202,31 @@ for file in test_values/mirrord-operator/*.yaml; do
       echo "chart dropped the agent cpu request that the values kept"
       exit 1
     fi
+    helm install -f "$file" mirrord-operator ./mirrord-operator --wait
+    helm uninstall mirrord-operator --wait
+    wait_for_namespace_deletion "$file"
+  elif [ "$file" = "test_values/mirrord-operator/operator_host_network.yaml" ]; then
+    # Each check below would otherwise surface only when Kubernetes rejects the manifest, or not
+    # at all, so the render is asserted before the install.
+    echo "running with helm template and asserting the host network settings"
+    # Without ClusterFirstWithHostNet, a host-network pod cannot resolve the cluster's Service
+    # names. A chart that drops either field still installs cleanly here.
+    rendered=$(helm template -s templates/deployment.yaml -f "$file" mirrord-operator ./mirrord-operator)
+    for key in "hostNetwork: true" "dnsPolicy: ClusterFirstWithHostNet"; do
+      if ! echo "$rendered" | grep -q "$key"; then
+        echo "chart dropped '$key' from the host-network Deployment"
+        exit 1
+      fi
+    done
+    # A port below 1024 needs a sysctl that the API server rejects on a host-network pod, while
+    # 1024 must render.
+    assert_render_fails "operator.port is 1023. On the host network, the operator needs a port from 1024 to 65535" -f "$file" --set operator.port=1023
+    if ! helm template -f "$file" --set operator.port=1024 mirrord-operator ./mirrord-operator > /dev/null; then
+      echo "chart refused a host-network operator on port 1024"
+      exit 1
+    fi
+    # The Kafka splitting sidecar is not supported on the host network.
+    assert_render_fails "operator.hostNetwork does not support the Kafka splitting sidecar" -f "$file" --set operator.kafkaSplitting=true --set operator.kafkaSplittingSidecar.enabled=true
     helm install -f "$file" mirrord-operator ./mirrord-operator --wait
     helm uninstall mirrord-operator --wait
     wait_for_namespace_deletion "$file"

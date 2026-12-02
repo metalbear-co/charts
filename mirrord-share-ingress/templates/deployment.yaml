@@ -47,6 +47,8 @@ spec:
         runAsUser: 1000
         runAsGroup: 2000
         fsGroup: 2000
+        seccompProfile:
+          type: RuntimeDefault
         {{- if lt (int .Values.server.port) 1024 }}
         sysctls:
         - name: net.ipv4.ip_unprivileged_port_start
@@ -115,3 +117,5 @@ spec:
           allowPrivilegeEscalation: false
           privileged: false
           readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]

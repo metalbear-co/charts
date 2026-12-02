@@ -233,6 +233,10 @@ rules:
 # A primary serving a subscription relays every member's stream through this
 # credential; without `watch` the member answers 403 and the subscriber sees that
 # cluster reported as unavailable instead of its events.
+# The member hands this credential every workload's events, unfiltered, only because it may
+# `create` `mirrordclustersessions` (see below); the primary then checks each event against
+# the subscribing user's own access. Without that verb, the member filters the stream by this
+# credential's own `get` access, and the primary silently loses the other workloads' events.
 - apiGroups:
   - operator.metalbear.co
   resources:

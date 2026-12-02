@@ -1,6 +1,8 @@
 {{- include "mirrord-operator.validateLicense" . }}
 {{- include "mirrord-operator.validateCloudApiKey" . }}
 {{- include "mirrord-operator.validateSso" . }}
+{{- include "mirrord-operator.validateHostNetwork" . }}
+{{- $hostNetwork := .Values.operator.hostNetwork }}
 {{- $pemGsmRef := coalesce .Values.license.pemGsmRef .Values.license.gsmRef }}
 {{- $cloudApiKey := (.Values.cloud | default dict).apiKey | default dict }}
 {{/* A license server deployment never authenticates to the cloud, so its API key is not passed to the operator. */}}
@@ -53,10 +55,20 @@ spec:
         - {{ toYaml . }}
         {{- end }}
       {{- end }}
+      {{- if $hostNetwork }}
+      {{- /* Without ClusterFirstWithHostNet, a host-network pod uses its node's resolver, and the
+           node's resolver cannot resolve the cluster's Service names that the operator uses. */}}
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      {{- end }}
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
-        {{/* Allow low port using ip_unprivileged_port_start */}}
+        seccompProfile:
+          type: RuntimeDefault
+        {{/* Allow low port using ip_unprivileged_port_start. A host-network pod cannot have this
+        sysctl, so mirrord-operator.validateHostNetwork rejects a low port with host networking.
+        Change its port check together with this condition. */}}
         {{- if lt (int .Values.operator.port) 1024 -}}
         sysctls:
         - name: net.ipv4.ip_unprivileged_port_start

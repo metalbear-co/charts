@@ -6,3 +6,23 @@ WARNING: Missing license key, some mirrord for CI features might not work
 {{- if .Values.operator.pauseKedaScaleIn }}
 WARNING: operator.pauseKedaScaleIn is deprecated, set operator.manageKedaScaledObjects instead
 {{- end }}
+{{- if .Values.operator.hostNetwork }}
+
+The operator runs on the host network, so the Kubernetes control plane calls it on port {{ .Values.operator.port }} of its node.
+The node security group must allow the control plane to reach the nodes on port {{ .Values.operator.port }}.
+
+The control plane reaches the operator once this command shows the APIService as Available True:
+
+  kubectl get apiservice v1.operator.metalbear.co
+{{- if or .Values.operator.temporalSplitting .Values.operator.metrics }}
+
+WARNING: On the host network, these listeners are ports of the node, and they don't authenticate clients:
+{{- if .Values.operator.temporalSplitting }}
+  - The Temporal proxy, on port {{ .Values.operator.temporalProxy.port }}. It forwards requests with the operator's Temporal credentials.
+{{- end }}
+{{- if .Values.operator.metrics }}
+  - The metrics endpoint, on port 9000.
+{{- end }}
+Allow these ports in the node security group only from the places that need them.
+{{- end }}
+{{- end }}
