@@ -505,8 +505,11 @@ operator:
       #                               own local HTTP steal, own local queue split
       #
       # Queue-splitting previews apply their splits on every cluster in BOTH modes - so
-      # matched messages from anywhere keep reaching the preview either way; the modes only
-      # differ in where pods run.
+      # matched messages from anywhere keep reaching the preview either way, except Temporal
+      # tasks: a default-cluster preview reads those on the Default cluster only, and on the
+      # other clusters its full task buffer stops that cluster's split from polling the
+      # task queue for that task kind until the preview ends. Apart from that, the modes
+      # only differ in where pods run.
       #
       # Use `replicas` when:
       #   - previews must catch baggage-tagged HTTP arriving through your load balancer,
@@ -514,10 +517,12 @@ operator:
       #     on other clusters are served by the deployed app instead of the preview
       #   - previews should survive a cluster outage (the LB fails over onto replicas
       #     that already exist and are already serving)
+      #   - previews split Temporal task queues, so every cluster's matched tasks reach
+      #     a replica that reads them
       # Stay on `default-cluster` when:
       #   - previews are exercised via their share link or requests you steer yourself -
       #     that traffic enters one cluster anyway, so extra replicas would sit unused
-      #   - queue splitting is the main feature (its coverage is identical either way)
+      #   - queue splitting is the main feature and none of the split queues is Temporal
       #   - you want the smallest footprint: one pod, no DB tunnel
       mode: default-cluster
 

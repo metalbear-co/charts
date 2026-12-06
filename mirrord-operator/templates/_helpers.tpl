@@ -287,6 +287,19 @@ per-target roles (map-form roleNamespaces) get it too. */}}
   - previewsecretmounts
   verbs:
   - create
+# The route the CLI manages preview sessions through. The API server authorizes it like any
+# resource of this group, and the operator then checks the same verb on the
+# preview.mirrord.metalbear.co previewsessions above, so a custom role needs both rules.
+- apiGroups:
+  - operator.metalbear.co
+  resources:
+  - previewsessions
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - watch
 {{- end }}
 {{- if (default false .Values.operator.mysqlBranching) }}
 - apiGroups:

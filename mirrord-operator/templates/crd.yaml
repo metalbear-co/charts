@@ -7214,6 +7214,37 @@ spec:
                     nullable: true
                     type: array
                 type: object
+              owner:
+                description: |-
+                  Who created the session, written by the operator's `previewsessions` route
+                  (`operator.metalbear.co/v1alpha1`) from the request's identity, never from the body.
+
+                  When the creator logged in through SSO, the operator checks the ConfigMaps and Secrets
+                  the preview's pods use against this user's RBAC. Only this user may post the session's
+                  secret mounts. Not set on sessions created straight through the Kubernetes API, as
+                  older CLIs do.
+                nullable: true
+                properties:
+                  authMethod:
+                    description: |-
+                      How the developer who opened a session proved who they are: the `authMethod` of the session
+                      resource, as the operator reports it in its status.
+                    enum:
+                    - kube
+                    - sso
+                    nullable: true
+                    type: string
+                  groups:
+                    description: The creator's Kubernetes groups, which RBAC bindings can name too.
+                    items:
+                      type: string
+                    type: array
+                  username:
+                    description: The Kubernetes username RBAC knows the creator by.
+                    type: string
+                required:
+                - username
+                type: object
               queueSplitting:
                 description: Queue splitting configuration for this preview session.
                 nullable: true
@@ -11457,7 +11488,22 @@ spec:
                       description: |-
                         Name of a `MirrordPropertyList` with additional queue-specific operator settings,
                         resolved like `clientConfig`.
-                        For Temporal, supports `max_buffered_tasks` (`0` or omitted in the list means unlimited).
+                        For Temporal, supports `max_buffered_tasks`, the number of workflow tasks and, separately,
+                        activity tasks the operator buffers per virtual task queue (128 of each when omitted, `0` for no
+                        cap). While any virtual task queue of a split, the main one or a session's, is full for a task
+                        kind, the split stops polling that original task queue for that kind, so none of its virtual
+                        queues receives such tasks until the full queue is below the cap again; the split's other task
+                        queues, and another split's polls of the same task queue, keep flowing. No task is dropped while
+                        the split runs; a split that ends or an operator restart drops the buffered tasks, which Temporal
+                        dispatches again when their timeouts run out. A session's tasks go to the main queue when the
+                        session ends, while a split resumed after an operator restart ingests before the session
+                        re-attaches, or when the session's filter fails to evaluate. A full queue no worker polls (a
+                        target scaled to zero, a session worker that is not running) holds the split's polls of the task
+                        queue until a worker polls it or the queue goes away, a session's with its session and the main
+                        one with the split. A buffered task's Temporal timeouts keep running while it waits. Read when
+                        the split starts or resumes, so a change applies at the next split start or operator restart.
+                        For an Azure Service Bus queue that requires sessions, supports `max_concurrent_sessions`,
+                        how many of its sessions the operator forwards at once (1 to 100, default 8).
                       nullable: true
                       type: string
                   required:

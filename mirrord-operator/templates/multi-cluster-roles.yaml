@@ -163,6 +163,14 @@ rules:
   - pods/log
   verbs:
   - get
+# Before returning a workload cluster's preview logs to a developer logged in through SSO, the
+# primary asks that cluster whether the developer may `get pods/log` there.
+- apiGroups:
+  - authorization.k8s.io
+  resources:
+  - subjectaccessreviews
+  verbs:
+  - create
 # Read deployments/statefulsets for targeting
 - apiGroups:
   - apps
