@@ -96,13 +96,13 @@ spec:
           name: http
         livenessProbe:
           httpGet:
-            path: /health
+            path: /mirrordhealth
             port: {{ .Values.server.port }}
             scheme: HTTP
           periodSeconds: 5
         readinessProbe:
           httpGet:
-            path: /health
+            path: /mirrordhealth
             port: {{ .Values.server.port }}
             scheme: HTTP
           periodSeconds: 5

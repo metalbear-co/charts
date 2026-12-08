@@ -80,8 +80,11 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   - update
 {{- end }}
 # For reading the `default` namespace UID, used as a stable per-cluster
-# identifier attached to telemetry events, and for listing the namespaces a CLI logged in
-# through SSO may list targets in (`mirrord ls`), which the operator filters with RBAC.
+# identifier attached to telemetry events and written, with the operator's isolation marker,
+# into the `UserMetadata` of every Azure Service Bus queue and subscription the operator creates,
+# so its leftover sweep can tell its own entities from another operator's. Also for listing the
+# namespaces a CLI logged in through SSO may list targets in (`mirrord ls`), which the operator
+# filters with RBAC.
 - apiGroups:
     - ''
   resources:

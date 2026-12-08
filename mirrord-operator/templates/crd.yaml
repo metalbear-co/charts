@@ -53,7 +53,9 @@ spec:
               block:
                 description: List of features and operations blocked by this policy.
                 items:
-                  description: Features and operations that can be blocked by `mirrordpolicies` and `mirrordclusterpolicies`.
+                  description: >-
+                    Features and operations that can be blocked by `mirrordpolicies` and
+                    `mirrordclusterpolicies`.
                   enum:
                   - steal
                   - steal-without-filter
@@ -98,7 +100,9 @@ spec:
                           nullable: true
                           type: string
                         databaseName:
-                          description: Source database name, for SQL engines, `mongodb`, and `spanner` (the database id).
+                          description: >-
+                            Source database name, for SQL engines, `mongodb`, and `spanner` (the database
+                            id).
                           nullable: true
                           type: string
                         namespace:
@@ -106,7 +110,9 @@ spec:
                           nullable: true
                           type: string
                         type:
-                          description: Database engine, the `type` of a `feature.db_branches` entry (`pg`, `mysql`, ...).
+                          description: >-
+                            Database engine, the `type` of a `feature.db_branches` entry (`pg`, `mysql`,
+                            ...).
                           nullable: true
                           type: string
                       type: object
@@ -187,12 +193,16 @@ spec:
                     default:
                       httpFilter:
                         headerFilter: null
-                    description: Incoming network operations policy that partially mimics the mirrord `network.incoming` config.
+                    description: >-
+                      Incoming network operations policy that partially mimics the mirrord
+                      `network.incoming` config.
                     properties:
                       httpFilter:
                         default:
                           headerFilter: null
-                        description: Http filter policy that allows to specify requirements for the HTTP filter used in a session.
+                        description: >-
+                          Http filter policy that allows to specify requirements for the HTTP filter used
+                          in a session.
                         properties:
                           headerFilter:
                             description: |-
@@ -216,7 +226,9 @@ spec:
                     default:
                       allow: []
                       block: []
-                    description: Outgoing network operations policy that partially mimics the mirrord `network.outgoing` config.
+                    description: >-
+                      Outgoing network operations policy that partially mimics the mirrord
+                      `network.outgoing` config.
                     properties:
                       allow:
                         default: []
@@ -225,7 +237,9 @@ spec:
                           If specified, only connections matching these rules will be permitted.
                           Evaluated before `block` rules, so a connection that matches both will be blocked.
                         items:
-                          description: A rule describing outgoing network connections (for either allow or block lists).
+                          description: >-
+                            A rule describing outgoing network connections (for either allow or block
+                            lists).
                           properties:
                             hostname:
                               description: Regex pattern for matching hostnames.
@@ -281,7 +295,9 @@ spec:
                           If specified, connections matching these rules will be denied.
                           Evaluated after `allow` rules, so a connection that matches both will be blocked.
                         items:
-                          description: A rule describing outgoing network connections (for either allow or block lists).
+                          description: >-
+                            A rule describing outgoing network connections (for either allow or block
+                            lists).
                           properties:
                             hostname:
                               description: Regex pattern for matching hostnames.
@@ -370,7 +386,9 @@ spec:
                 nullable: true
                 properties:
                   matchExpressions:
-                    description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                    description: >-
+                      matchExpressions is a list of label selector requirements. The requirements are
+                      ANDed.
                     items:
                       description: |-
                         A label selector requirement is a selector that contains values, a key, and an operator that
@@ -534,21 +552,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -636,7 +669,9 @@ spec:
               block:
                 description: List of features and operations blocked by this policy.
                 items:
-                  description: Features and operations that can be blocked by `mirrordpolicies` and `mirrordclusterpolicies`.
+                  description: >-
+                    Features and operations that can be blocked by `mirrordpolicies` and
+                    `mirrordclusterpolicies`.
                   enum:
                   - steal
                   - steal-without-filter
@@ -681,7 +716,9 @@ spec:
                           nullable: true
                           type: string
                         databaseName:
-                          description: Source database name, for SQL engines, `mongodb`, and `spanner` (the database id).
+                          description: >-
+                            Source database name, for SQL engines, `mongodb`, and `spanner` (the database
+                            id).
                           nullable: true
                           type: string
                         namespace:
@@ -689,7 +726,9 @@ spec:
                           nullable: true
                           type: string
                         type:
-                          description: Database engine, the `type` of a `feature.db_branches` entry (`pg`, `mysql`, ...).
+                          description: >-
+                            Database engine, the `type` of a `feature.db_branches` entry (`pg`, `mysql`,
+                            ...).
                           nullable: true
                           type: string
                       type: object
@@ -770,12 +809,16 @@ spec:
                     default:
                       httpFilter:
                         headerFilter: null
-                    description: Incoming network operations policy that partially mimics the mirrord `network.incoming` config.
+                    description: >-
+                      Incoming network operations policy that partially mimics the mirrord
+                      `network.incoming` config.
                     properties:
                       httpFilter:
                         default:
                           headerFilter: null
-                        description: Http filter policy that allows to specify requirements for the HTTP filter used in a session.
+                        description: >-
+                          Http filter policy that allows to specify requirements for the HTTP filter used
+                          in a session.
                         properties:
                           headerFilter:
                             description: |-
@@ -799,7 +842,9 @@ spec:
                     default:
                       allow: []
                       block: []
-                    description: Outgoing network operations policy that partially mimics the mirrord `network.outgoing` config.
+                    description: >-
+                      Outgoing network operations policy that partially mimics the mirrord
+                      `network.outgoing` config.
                     properties:
                       allow:
                         default: []
@@ -808,7 +853,9 @@ spec:
                           If specified, only connections matching these rules will be permitted.
                           Evaluated before `block` rules, so a connection that matches both will be blocked.
                         items:
-                          description: A rule describing outgoing network connections (for either allow or block lists).
+                          description: >-
+                            A rule describing outgoing network connections (for either allow or block
+                            lists).
                           properties:
                             hostname:
                               description: Regex pattern for matching hostnames.
@@ -864,7 +911,9 @@ spec:
                           If specified, connections matching these rules will be denied.
                           Evaluated after `allow` rules, so a connection that matches both will be blocked.
                         items:
-                          description: A rule describing outgoing network connections (for either allow or block lists).
+                          description: >-
+                            A rule describing outgoing network connections (for either allow or block
+                            lists).
                           properties:
                             hostname:
                               description: Regex pattern for matching hostnames.
@@ -941,7 +990,9 @@ spec:
                 nullable: true
                 properties:
                   matchExpressions:
-                    description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                    description: >-
+                      matchExpressions is a list of label selector requirements. The requirements are
+                      ANDed.
                     items:
                       description: |-
                         A label selector requirement is a selector that contains values, a key, and an operator that
@@ -1105,21 +1156,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -1194,7 +1260,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordWorkloadQueueRegistrySpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordWorkloadQueueRegistrySpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -1260,21 +1328,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -2063,21 +2146,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -2162,7 +2260,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordKafkaClientConfigSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordKafkaClientConfigSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -2250,21 +2350,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -2327,7 +2442,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordKafkaEphemeralTopicSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordKafkaEphemeralTopicSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -2405,7 +2522,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordKafkaTopicsConsumerSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordKafkaTopicsConsumerSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -2640,21 +2759,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -2787,7 +2921,9 @@ spec:
 
                             Optional. Defaults to an empty list.
                           items:
-                            description: A client certificate with its private key, see [`AgentClientConfig::identities`].
+                            description: >-
+                              A client certificate with its private key, see
+                              [`AgentClientConfig::identities`].
                             properties:
                               cert:
                                 description: |-
@@ -2944,7 +3080,9 @@ spec:
                 nullable: true
                 properties:
                   matchExpressions:
-                    description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                    description: >-
+                      matchExpressions is a list of label selector requirements. The requirements are
+                      ANDed.
                     items:
                       description: |-
                         A label selector requirement is a selector that contains values, a key, and an operator that
@@ -3008,21 +3146,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -3090,7 +3243,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordClusterTlsStealConfigSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordClusterTlsStealConfigSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -3154,7 +3309,9 @@ spec:
 
                             Optional. Defaults to an empty list.
                           items:
-                            description: A client certificate with its private key, see [`AgentClientConfig::identities`].
+                            description: >-
+                              A client certificate with its private key, see
+                              [`AgentClientConfig::identities`].
                             properties:
                               cert:
                                 description: |-
@@ -3311,7 +3468,9 @@ spec:
                 nullable: true
                 properties:
                   matchExpressions:
-                    description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                    description: >-
+                      matchExpressions is a list of label selector requirements. The requirements are
+                      ANDed.
                     items:
                       description: |-
                         A label selector requirement is a selector that contains values, a key, and an operator that
@@ -3375,21 +3534,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -3509,21 +3683,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -3543,7 +3732,7 @@ spec:
                 - type
                 x-kubernetes-list-type: map
               observedGeneration:
-                description: '`metadata.generation` of the spec the operator last reconciled.'
+                description: "`metadata.generation` of the spec the operator last reconciled."
                 format: int64
                 nullable: true
                 type: integer
@@ -3643,21 +3832,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -3677,7 +3881,7 @@ spec:
                 - type
                 x-kubernetes-list-type: map
               observedGeneration:
-                description: '`metadata.generation` of the spec the operator last reconciled.'
+                description: "`metadata.generation` of the spec the operator last reconciled."
                 format: int64
                 nullable: true
                 type: integer
@@ -3905,21 +4109,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -4316,21 +4535,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -4711,21 +4945,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -4946,7 +5195,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordClusterWorkloadPatchSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordClusterWorkloadPatchSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -4960,7 +5211,9 @@ spec:
 
                   These requests will be enforced on the workload.
                 items:
-                  description: An accepted [`MirrordClusterWorkloadPatchRequest`], part of [`MirrordClusterWorkloadPatch`].
+                  description: >-
+                    An accepted [`MirrordClusterWorkloadPatchRequest`], part of
+                    [`MirrordClusterWorkloadPatch`].
                   properties:
                     autoscalerReplicas:
                       description: |-
@@ -4972,7 +5225,7 @@ spec:
                       nullable: true
                       type: integer
                     configMapVolumes:
-                      description: '`configMap` volumes to redirect to operator-owned ConfigMap copies.'
+                      description: "`configMap` volumes to redirect to operator-owned ConfigMap copies."
                       items:
                         description: |-
                           Redirects one `configMap` volume of the workload's pods to an operator-owned
@@ -5106,7 +5359,7 @@ spec:
                         type: object
                       type: array
                     secretVolumes:
-                      description: '`secret` volumes to redirect to operator-owned Secret copies.'
+                      description: "`secret` volumes to redirect to operator-owned Secret copies."
                       items:
                         description: |-
                           Redirects one `secret` volume of the workload's pods to an operator-owned
@@ -5175,21 +5428,36 @@ spec:
                 type: integer
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -5261,7 +5529,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordClusterWorkloadPatchRequestSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordClusterWorkloadPatchRequestSpec via
+          `CustomResource`
         properties:
           spec:
             description: Internal resource, representing an operator request to patch some workload.
@@ -5276,7 +5546,7 @@ spec:
                 nullable: true
                 type: integer
               configMapVolumes:
-                description: '`configMap` volumes to redirect to operator-owned ConfigMap copies.'
+                description: "`configMap` volumes to redirect to operator-owned ConfigMap copies."
                 items:
                   description: |-
                     Redirects one `configMap` volume of the workload's pods to an operator-owned
@@ -5410,7 +5680,7 @@ spec:
                   type: object
                 type: array
               secretVolumes:
-                description: '`secret` volumes to redirect to operator-owned Secret copies.'
+                description: "`secret` volumes to redirect to operator-owned Secret copies."
                 items:
                   description: |-
                     Redirects one `secret` volume of the workload's pods to an operator-owned
@@ -5468,21 +5738,36 @@ spec:
                 type: boolean
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -5554,7 +5839,7 @@ spec:
       name: K8s User
       priority: 1
       type: string
-    - description: 'How the user authenticated: kube or sso.'
+    - description: "How the user authenticated: kube or sso."
       jsonPath: .spec.authMethod
       name: Auth
       priority: 1
@@ -5890,7 +6175,9 @@ spec:
                     description: Label selector for the targeted pods.
                     properties:
                       matchExpressions:
-                        description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                        description: >-
+                          matchExpressions is a list of label selector requirements. The requirements are
+                          ANDed.
                         items:
                           description: |-
                             A label selector requirement is a selector that contains values, a key, and an operator that
@@ -5963,21 +6250,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -6033,7 +6335,9 @@ spec:
                 - name
                 type: object
               expiresAt:
-                description: When the session is closed for being unused, unless a client connects again first.
+                description: >-
+                  When the session is closed for being unused, unless a client connects again
+                  first.
                 format: date-time
                 nullable: true
                 type: string
@@ -6051,7 +6355,9 @@ spec:
                       container would steal the same requests, so the operator gives only one of them a link.
                     type: string
                   entryPort:
-                    description: The target container port that the link opens; the CLI prints the local port mapped to it.
+                    description: >-
+                      The target container port that the link opens; the CLI prints the local port
+                      mapped to it.
                     format: uint16
                     maximum: 65535.0
                     minimum: 0.0
@@ -6125,7 +6431,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordClusterExternalResourceSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordClusterExternalResourceSpec via
+          `CustomResource`
         properties:
           spec:
             description: Generic external resources created by the operator.
@@ -6552,7 +6860,9 @@ spec:
                         name:
                           type: string
                         propertiesListName:
-                          description: Name of the `MirrordPropertiesList` that should be used to resolve client configuration.
+                          description: >-
+                            Name of the `MirrordPropertiesList` that should be used to resolve client
+                            configuration.
                           type: string
                         propertiesListNamespace:
                           description: |-
@@ -6592,7 +6902,9 @@ spec:
                       - nameOrUrl
                       type: object
                     turbopufferNamespace:
-                      description: Namespace branched in the customer's turbopuffer account for a turbopuffer branch.
+                      description: >-
+                        Namespace branched in the customer's turbopuffer account for a turbopuffer
+                        branch.
                       nullable: true
                       properties:
                         apiKeySecret:
@@ -6610,7 +6922,9 @@ spec:
                           - namespace
                           type: object
                         baseUrl:
-                          description: API endpoint the namespace lives behind, e.g. `https://gcp-us-central1.turbopuffer.com/`.
+                          description: >-
+                            API endpoint the namespace lives behind, e.g.
+                            `https://gcp-us-central1.turbopuffer.com/`.
                           type: string
                         name:
                           description: Name of the namespace to delete.
@@ -6652,7 +6966,9 @@ spec:
                   name:
                     type: string
                   propertiesListName:
-                    description: Name of the `MirrordPropertiesList` that should be used to resolve client configuration.
+                    description: >-
+                      Name of the `MirrordPropertiesList` that should be used to resolve client
+                      configuration.
                     type: string
                   propertiesListNamespace:
                     description: |-
@@ -6692,7 +7008,9 @@ spec:
                 - nameOrUrl
                 type: object
               turbopufferNamespace:
-                description: Namespace branched in the customer's turbopuffer account for a turbopuffer branch.
+                description: >-
+                  Namespace branched in the customer's turbopuffer account for a turbopuffer
+                  branch.
                 nullable: true
                 properties:
                   apiKeySecret:
@@ -6710,7 +7028,9 @@ spec:
                     - namespace
                     type: object
                   baseUrl:
-                    description: API endpoint the namespace lives behind, e.g. `https://gcp-us-central1.turbopuffer.com/`.
+                    description: >-
+                      API endpoint the namespace lives behind, e.g.
+                      `https://gcp-us-central1.turbopuffer.com/`.
                     type: string
                   name:
                     description: Name of the namespace to delete.
@@ -6733,21 +7053,36 @@ spec:
             properties:
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -6838,7 +7173,9 @@ spec:
         description: Auto-generated derived type for PreviewSessionSpec via `CustomResource`
         properties:
           spec:
-            description: This resource represents a preview environment created by the `mirrord preview start` command.
+            description: >-
+              This resource represents a preview environment created by the `mirrord preview
+              start` command.
             properties:
               autoQueueSplitting:
                 description: |-
@@ -6887,7 +7224,7 @@ spec:
                       description: Path where the file should be mounted.
                       type: string
                     type:
-                      description: '`text` or `binary`'
+                      description: "`text` or `binary`"
                       enum:
                       - text
                       - binary
@@ -7405,7 +7742,7 @@ spec:
                       enum:
                       - steal
                       - mirror
-                      title: feature.split_queues.{}.queue_mode {#feature-split_queues-queue_id-queue_mode}
+                      title: "feature.split_queues.{}.queue_mode {#feature-split_queues-queue_id-queue_mode}"
                       type: string
                     description: |-
                       Per-queue split mode keyed by queue id. Broker-agnostic; a queue id absent here defaults to
@@ -7438,7 +7775,7 @@ spec:
                           enum:
                           - steal
                           - mirror
-                          title: feature.split_queues.{}.queue_mode {#feature-split_queues-queue_id-queue_mode}
+                          title: "feature.split_queues.{}.queue_mode {#feature-split_queues-queue_id-queue_mode}"
                           type: string
                         queueId:
                           description: Queue id from the user's config, `*` for every queue of the broker.
@@ -7619,7 +7956,9 @@ spec:
                   configMaps:
                     description: ConfigMaps the pod template refers to whose contents differ from the live ones.
                     items:
-                      description: A ConfigMap from the user's files, by the name the pod template refers to it with.
+                      description: >-
+                        A ConfigMap from the user's files, by the name the pod template refers to it
+                        with.
                       properties:
                         binaryData:
                           additionalProperties:
@@ -7726,7 +8065,9 @@ spec:
                           type: string
                         type: array
                       triggeredBy:
-                        description: The files whose changes run `command` again, as absolute globs in the target container.
+                        description: >-
+                          The files whose changes run `command` again, as absolute globs in the target
+                          container.
                         items:
                           type: string
                         type: array
@@ -7800,7 +8141,9 @@ spec:
                     description: Label selector for the targeted pods.
                     properties:
                       matchExpressions:
-                        description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                        description: >-
+                          matchExpressions is a list of label selector requirements. The requirements are
+                          ANDed.
                         items:
                           description: |-
                             A label selector requirement is a selector that contains values, a key, and an operator that
@@ -7914,21 +8257,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -8286,7 +8644,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -8331,7 +8691,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -8577,7 +8939,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -8694,7 +9058,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -8739,7 +9105,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -8845,7 +9213,9 @@ spec:
                               nullable: true
                               type: array
                             excludeTables:
-                              description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                              description: >-
+                                Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                                MariaDB.
                               items:
                                 type: string
                               type: array
@@ -8899,7 +9269,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -9036,7 +9408,9 @@ spec:
                         nullable: true
                         type: array
                       excludeTables:
-                        description: Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and MariaDB.
+                        description: >-
+                          Tables the copy leaves out, by name or `*`/`?` pattern. Honored for MySQL and
+                          MariaDB.
                         items:
                           type: string
                         type: array
@@ -9127,28 +9501,43 @@ spec:
             type: object
             x-kubernetes-validations:
             - message: only `migrations` can change after a branch is created
-              rule: 'self.id == oldSelf.id && self.connectionSource == oldSelf.connectionSource && (has(self.databaseName) ? has(oldSelf.databaseName) && self.databaseName == oldSelf.databaseName : !has(oldSelf.databaseName)) && self.target == oldSelf.target && self.ttlSecs == oldSelf.ttlSecs && (has(self.version) ? has(oldSelf.version) && self.version == oldSelf.version : !has(oldSelf.version)) && (has(self.image) ? has(oldSelf.image) && self.image == oldSelf.image : !has(oldSelf.image)) && (has(self.profile) ? has(oldSelf.profile) && self.profile == oldSelf.profile : !has(oldSelf.profile)) && (has(self.postgresOptions) ? has(oldSelf.postgresOptions) && self.postgresOptions == oldSelf.postgresOptions : !has(oldSelf.postgresOptions)) && (has(self.mysqlOptions) ? has(oldSelf.mysqlOptions) && self.mysqlOptions == oldSelf.mysqlOptions : !has(oldSelf.mysqlOptions)) && (has(self.mariadbOptions) ? has(oldSelf.mariadbOptions) && self.mariadbOptions == oldSelf.mariadbOptions : !has(oldSelf.mariadbOptions)) && (has(self.mongodbOptions) ? has(oldSelf.mongodbOptions) && self.mongodbOptions == oldSelf.mongodbOptions : !has(oldSelf.mongodbOptions)) && (has(self.mssqlOptions) ? has(oldSelf.mssqlOptions) && self.mssqlOptions == oldSelf.mssqlOptions : !has(oldSelf.mssqlOptions)) && (has(self.redisOptions) ? has(oldSelf.redisOptions) && self.redisOptions == oldSelf.redisOptions : !has(oldSelf.redisOptions)) && (has(self.dynamodbOptions) ? has(oldSelf.dynamodbOptions) && self.dynamodbOptions == oldSelf.dynamodbOptions : !has(oldSelf.dynamodbOptions)) && (has(self.spannerOptions) ? has(oldSelf.spannerOptions) && self.spannerOptions == oldSelf.spannerOptions : !has(oldSelf.spannerOptions)) && (has(self.clickhouseOptions) ? has(oldSelf.clickhouseOptions) && self.clickhouseOptions == oldSelf.clickhouseOptions : !has(oldSelf.clickhouseOptions)) && (has(self.cockroachdbOptions) ? has(oldSelf.cockroachdbOptions) && self.cockroachdbOptions == oldSelf.cockroachdbOptions : !has(oldSelf.cockroachdbOptions)) && (has(self.s3Options) ? has(oldSelf.s3Options) && self.s3Options == oldSelf.s3Options : !has(oldSelf.s3Options)) && (has(self.turbopufferOptions) ? has(oldSelf.turbopufferOptions) && self.turbopufferOptions == oldSelf.turbopufferOptions : !has(oldSelf.turbopufferOptions)) && (has(self.genericOptions) ? has(oldSelf.genericOptions) && self.genericOptions == oldSelf.genericOptions : !has(oldSelf.genericOptions)) && (has(self.dedicatedNamespaceKey) ? has(oldSelf.dedicatedNamespaceKey) && self.dedicatedNamespaceKey == oldSelf.dedicatedNamespaceKey : !has(oldSelf.dedicatedNamespaceKey))'
+              rule: "self.id == oldSelf.id && self.connectionSource == oldSelf.connectionSource && (has(self.databaseName) ? has(oldSelf.databaseName) && self.databaseName == oldSelf.databaseName : !has(oldSelf.databaseName)) && self.target == oldSelf.target && self.ttlSecs == oldSelf.ttlSecs && (has(self.version) ? has(oldSelf.version) && self.version == oldSelf.version : !has(oldSelf.version)) && (has(self.image) ? has(oldSelf.image) && self.image == oldSelf.image : !has(oldSelf.image)) && (has(self.profile) ? has(oldSelf.profile) && self.profile == oldSelf.profile : !has(oldSelf.profile)) && (has(self.postgresOptions) ? has(oldSelf.postgresOptions) && self.postgresOptions == oldSelf.postgresOptions : !has(oldSelf.postgresOptions)) && (has(self.mysqlOptions) ? has(oldSelf.mysqlOptions) && self.mysqlOptions == oldSelf.mysqlOptions : !has(oldSelf.mysqlOptions)) && (has(self.mariadbOptions) ? has(oldSelf.mariadbOptions) && self.mariadbOptions == oldSelf.mariadbOptions : !has(oldSelf.mariadbOptions)) && (has(self.mongodbOptions) ? has(oldSelf.mongodbOptions) && self.mongodbOptions == oldSelf.mongodbOptions : !has(oldSelf.mongodbOptions)) && (has(self.mssqlOptions) ? has(oldSelf.mssqlOptions) && self.mssqlOptions == oldSelf.mssqlOptions : !has(oldSelf.mssqlOptions)) && (has(self.redisOptions) ? has(oldSelf.redisOptions) && self.redisOptions == oldSelf.redisOptions : !has(oldSelf.redisOptions)) && (has(self.dynamodbOptions) ? has(oldSelf.dynamodbOptions) && self.dynamodbOptions == oldSelf.dynamodbOptions : !has(oldSelf.dynamodbOptions)) && (has(self.spannerOptions) ? has(oldSelf.spannerOptions) && self.spannerOptions == oldSelf.spannerOptions : !has(oldSelf.spannerOptions)) && (has(self.clickhouseOptions) ? has(oldSelf.clickhouseOptions) && self.clickhouseOptions == oldSelf.clickhouseOptions : !has(oldSelf.clickhouseOptions)) && (has(self.cockroachdbOptions) ? has(oldSelf.cockroachdbOptions) && self.cockroachdbOptions == oldSelf.cockroachdbOptions : !has(oldSelf.cockroachdbOptions)) && (has(self.s3Options) ? has(oldSelf.s3Options) && self.s3Options == oldSelf.s3Options : !has(oldSelf.s3Options)) && (has(self.turbopufferOptions) ? has(oldSelf.turbopufferOptions) && self.turbopufferOptions == oldSelf.turbopufferOptions : !has(oldSelf.turbopufferOptions)) && (has(self.genericOptions) ? has(oldSelf.genericOptions) && self.genericOptions == oldSelf.genericOptions : !has(oldSelf.genericOptions)) && (has(self.dedicatedNamespaceKey) ? has(oldSelf.dedicatedNamespaceKey) && self.dedicatedNamespaceKey == oldSelf.dedicatedNamespaceKey : !has(oldSelf.dedicatedNamespaceKey))"
           status:
             nullable: true
             properties:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -9580,7 +9969,7 @@ spec:
                       type: object
                       x-kubernetes-validations:
                       - message: Set only containerNames or containers, not both
-                        rule: '!(has(self.containers) && has(self.containerNames))'
+                        rule: "!(has(self.containers) && has(self.containerNames))"
                     type: array
                 required:
                 - bootstrapServers
@@ -9709,7 +10098,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         channel:
@@ -9824,7 +10213,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         channelPattern:
@@ -9939,7 +10328,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         consumer:
@@ -10054,7 +10443,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         exchange:
@@ -10169,7 +10558,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         groupId:
@@ -10284,7 +10673,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         projectId:
@@ -10399,7 +10788,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         queue:
@@ -10514,7 +10903,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         shardChannel:
@@ -10629,7 +11018,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         stream:
@@ -10744,7 +11133,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         subject:
@@ -10862,7 +11251,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         subscription:
@@ -10977,7 +11366,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         taskQueue:
@@ -11092,7 +11481,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         temporalAddress:
@@ -11207,7 +11596,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         temporalNamespace:
@@ -11322,7 +11711,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                         topic:
@@ -11437,7 +11826,7 @@ spec:
                             type: object
                             x-kubernetes-validations:
                             - message: Set only containerNames or containers, not both
-                              rule: '!(has(self.containers) && has(self.containerNames))'
+                              rule: "!(has(self.containers) && has(self.containerNames))"
                           nullable: true
                           type: array
                       type: object
@@ -11517,7 +11906,7 @@ spec:
                 nullable: true
                 properties:
                   strategy:
-                    description: '`standard` or `isolatePods`. Defaults to the global operator setting.'
+                    description: "`standard` or `isolatePods`. Defaults to the global operator setting."
                     enum:
                     - standard
                     - isolatePods
@@ -11526,13 +11915,17 @@ spec:
                     nullable: true
                     type: string
                   timeout:
-                    description: Timeout in seconds for reaching the `waitForPods` condition after the restart starts.
+                    description: >-
+                      Timeout in seconds for reaching the `waitForPods` condition after the restart
+                      starts.
                     format: uint32
                     minimum: 0.0
                     nullable: true
                     type: integer
                   waitForPods:
-                    description: How many patched and ready target pods are required before mirrord sessions may start.
+                    description: >-
+                      How many patched and ready target pods are required before mirrord sessions may
+                      start.
                     nullable: true
                     x-kubernetes-int-or-string: true
                 type: object
@@ -11584,7 +11977,9 @@ spec:
                 nullable: true
                 properties:
                   matchExpressions:
-                    description: matchExpressions is a list of label selector requirements. The requirements are ANDed.
+                    description: >-
+                      matchExpressions is a list of label selector requirements. The requirements are
+                      ANDed.
                     items:
                       description: |-
                         A label selector requirement is a selector that contains values, a key, and an operator that
@@ -11645,8 +12040,12 @@ spec:
                   shortened ORIGINAL within the name length limit, and its own characters are
                   valid in the broker's names (SQS: letters, digits, `-`, `_`; Kafka: also `.`;
                   RabbitMQ: no leading `amq.`). Kafka's `kafkaSplittingTopicFormat`
-                  placeholder ORIGINAL_TOPIC is not one of them. For BullMQ queues the
-                  template must use only these placeholders and contain RANDOM.
+                  placeholder ORIGINAL_TOPIC is not one of them. For BullMQ queues, and Azure
+                  Service Bus entries that set a queue, the template must use only these
+                  placeholders and contain RANDOM; for the latter it must also leave room for a
+                  shortened ORIGINAL within 260 characters. Azure Service Bus entries that set a
+                  topic are not checked: the topic model names its subscriptions without the
+                  template.
 
                   With `mirrord.temporary_group_id`, Kafka also names each session's consumer
                   group from the template, with ORIGINAL the original group and RANDOM derived
@@ -11682,21 +12081,36 @@ spec:
                 type: integer
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -11865,7 +12279,9 @@ spec:
     name: v1
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordClusterSplitSessionSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordClusterSplitSessionSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -11907,7 +12323,9 @@ spec:
                 - username
                 type: object
               queues:
-                description: Queues to split in this session. Each entry references a queue ID from MirrordSplitConfig.
+                description: >-
+                  Queues to split in this session. Each entry references a queue ID from
+                  MirrordSplitConfig.
                 items:
                   properties:
                     filter:
@@ -11972,7 +12390,9 @@ spec:
                             (detected by the gzip magic bytes).
                           type: string
                         messageType:
-                          description: Fully-qualified name of the payload's message type, e.g. `com.example.cdc.Record`.
+                          description: >-
+                            Fully-qualified name of the payload's message type, e.g.
+                            `com.example.cdc.Record`.
                           type: string
                       required:
                       - descriptorBase64
@@ -11984,7 +12404,9 @@ spec:
                   type: object
                 type: array
               sessionKey:
-                description: Optional session key for backwards compatibility with existing session management.
+                description: >-
+                  Optional session key for backwards compatibility with existing session
+                  management.
                 nullable: true
                 type: string
               target:
@@ -12168,6 +12590,13 @@ spec:
                     type: object
                   error:
                     properties:
+                      causedBySession:
+                        description: |-
+                          Whether the session's request, its configs, or a broker's refusal of an entity they name
+                          caused the failure, as the operator that wrote it judged, for a failure whose `code` does
+                          not say so, a 5xx. Only the level the operator logs the failure at depends on it. Unset by
+                          operators that predate it.
+                        type: boolean
                       code:
                         format: uint16
                         maximum: 65535.0
@@ -12187,21 +12616,36 @@ spec:
                 type: object
               conditions:
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.
@@ -12527,6 +12971,13 @@ spec:
                 type: array
               startError:
                 properties:
+                  causedBySession:
+                    description: |-
+                      Whether the session's request, its configs, or a broker's refusal of an entity they name
+                      caused the failure, as the operator that wrote it judged, for a failure whose `code` does
+                      not say so, a 5xx. Only the level the operator logs the failure at depends on it. Unset by
+                      operators that predate it.
+                    type: boolean
                   code:
                     format: uint16
                     maximum: 65535.0
@@ -12592,7 +13043,9 @@ spec:
     name: v1
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordClusterKafkaBranchSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordClusterKafkaBranchSpec via
+          `CustomResource`
         properties:
           spec:
             description: |-
@@ -12693,7 +13146,9 @@ spec:
     name: v1alpha
     schema:
       openAPIV3Schema:
-        description: Auto-generated derived type for MirrordMultiClusterSessionSpec via `CustomResource`
+        description: >-
+          Auto-generated derived type for MirrordMultiClusterSessionSpec via
+          `CustomResource`
         properties:
           spec:
             description: Multi-cluster session coordinated by Envoy on Primary cluster.
@@ -12871,21 +13326,36 @@ spec:
               conditions:
                 description: Standard conditions.
                 items:
-                  description: Condition contains details for one aspect of the current state of this API Resource.
+                  description: >-
+                    Condition contains details for one aspect of the current state of this API
+                    Resource.
                   properties:
                     lastTransitionTime:
-                      description: lastTransitionTime is the last time the condition transitioned from one status to another. This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                      description: >-
+                        lastTransitionTime is the last time the condition transitioned from one status
+                        to another. This should be when the underlying condition changed.  If that is not
+                        known, then using the time when the API field changed is acceptable.
                       format: date-time
                       type: string
                     message:
-                      description: message is a human readable message indicating details about the transition. This may be an empty string.
+                      description: >-
+                        message is a human readable message indicating details about the transition.
+                        This may be an empty string.
                       type: string
                     observedGeneration:
-                      description: observedGeneration represents the .metadata.generation that the condition was set based upon. For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date with respect to the current state of the instance.
+                      description: >-
+                        observedGeneration represents the .metadata.generation that the condition was
+                        set based upon. For instance, if .metadata.generation is currently 12, but the
+                        .status.conditions[x].observedGeneration is 9, the condition is out of date with
+                        respect to the current state of the instance.
                       format: int64
                       type: integer
                     reason:
-                      description: reason contains a programmatic identifier indicating the reason for the condition's last transition. Producers of specific condition types may define expected values and meanings for this field, and whether the values are considered a guaranteed API. The value should be a CamelCase string. This field may not be empty.
+                      description: >-
+                        reason contains a programmatic identifier indicating the reason for the
+                        condition's last transition. Producers of specific condition types may define expected
+                        values and meanings for this field, and whether the values are considered a
+                        guaranteed API. The value should be a CamelCase string. This field may not be empty.
                       type: string
                     status:
                       description: status of the condition, one of True, False, Unknown.

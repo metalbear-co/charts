@@ -210,6 +210,13 @@ operator:
   # with the new one. That drain fits in the default `operator.terminationGracePeriodSeconds`. If
   # rollouts cut connections abruptly instead, raise `operator.terminationGracePeriodSeconds` back
   # to at least its default, so the operator isn't killed before it finishes.
+  #
+  # Selecting serverless tasks by the tags of their AWS Batch jobs needs the operator's AWS role
+  # (`sa.roleArn`) to allow the action `batch:DescribeJobs` on the resource `*`. The operator reads
+  # the tags itself, and `DescribeJobs` has no resource-level permissions.
+  #
+  # This lets the role read every job of the account, including its command and environment.
+  # Without it, tasks have no tags, and no tag filter selects them.
   sessionsManager: false
   # With `operator.sessionsManager` on, grants the mirrord user ClusterRoles
   # (`mirrord-operator-user`, `-ci` and `-user-basic`) client access to the operator-hosted
