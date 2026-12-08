@@ -45,6 +45,7 @@ rules:
       - mirrordmulticlustersessions
       - previewsessions
       - branchdatabases
+      - branchdatabasesnapshots
       - mirrordclusterworkloadpatchrequests
       - mirrordclusterworkloadpatches
       - mirrordclusterexternalresources
@@ -53,7 +54,66 @@ rules:
     resources: [deployments]
     resourceNames: [mirrord-operator]
     verbs: [list, get, watch, delete]
+  {{- if include "mirrord-operator.cowDriver" . }}
+  # The cleanup waits for the copy-on-write volumes to be gone before the driver is removed.
+  - apiGroups: [""]
+    resources: [persistentvolumes]
+    verbs: [list]
+  {{- end }}
 ---
+{{- /* Also with copy-on-write off while its store is still set: snapshots made before are
+       removed at uninstall all the same. */}}
+{{- if or (.Values.cowDbBranching | default dict).enabled ((.Values.cowDbBranching | default dict).store | default dict).bucket }}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mirrord-hooks
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-1"
+    helm.sh/hook-delete-policy: before-hook-creation, hook-succeeded
+    {{- if .Values.operator.annotations }}
+    {{- include "mirrord-operator.annotations" . | nindent 4 }}
+    {{- end }}
+rules:
+  # The cleanup waits for the snapshot build pods to be gone before the operator is removed.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  # The operator creates the key that names snapshots in the store, so the chart does not own
+  # it; the cleanup deletes it with the operator.
+  - apiGroups: [""]
+    resources: [secrets]
+    resourceNames: [mirrord-cow-snapshot-key]
+    verbs: [delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mirrord-hooks
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/hook: pre-delete
+    helm.sh/hook-weight: "-1"
+    helm.sh/hook-delete-policy: before-hook-creation, hook-succeeded
+    {{- if .Values.operator.annotations }}
+    {{- include "mirrord-operator.annotations" . | nindent 4 }}
+    {{- end }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: mirrord-hooks
+subjects:
+  - kind: ServiceAccount
+    name: mirrord-hooks
+    namespace: {{ .Values.namespace }}
+---
+{{- end }}
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -124,6 +184,14 @@ spec:
           env:
             - name: RUST_LOG
               value: warn,helm_cleanup=trace
+            {{- if include "mirrord-operator.cowDriver" . }}
+            - name: OPERATOR_COW_DRIVER_NAME
+              value: {{ .Values.cowDbBranching.driverName | quote }}
+            {{- end }}
+            {{- if or (.Values.cowDbBranching | default dict).enabled ((.Values.cowDbBranching | default dict).store | default dict).bucket }}
+            - name: OPERATOR_COW_SNAPSHOTS
+              value: "true"
+            {{- end }}
           command:
             - /bin/sh
             - -c

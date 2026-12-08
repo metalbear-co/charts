@@ -193,6 +193,56 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   verbs:
   - get
   - list
+{{- if (.Values.cowDbBranching | default dict).enabled }}
+# Copy-on-write branching: the operator makes the StorageClass of each snapshot's clones, which
+# the snapshot owns, and replaces one an earlier snapshot of the same name left.
+- apiGroups:
+  - storage.k8s.io
+  resources:
+  - storageclasses
+  verbs:
+  - create
+  - delete
+# The operator keeps one snapshot object per branch configuration, and watches them to move
+# each build on and to wake the branches waiting for it.
+- apiGroups:
+  - dbs.mirrord.metalbear.co
+  resources:
+  - branchdatabasesnapshots
+  - branchdatabasesnapshots/status
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - update
+  - patch
+  - delete
+# The operator reads a clone's PersistentVolume for the snapshot it was made from, whose report
+# the branch takes on, and for the node it is pinned to: a branch whose clone's node is gone
+# fails. It lists the volumes to find those of deleted clones on nodes that are gone, deletes
+# them, and patches the provisioner's finalizer off them: their node's driver, which would,
+# never runs again. Which nodes exist it reads from its watch of the nodes, and whether a
+# clone's node is gone or going from a get of that node; the rule at the top of these rules
+# allows both.
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumes
+  verbs:
+  - get
+  - list
+  - patch
+  - delete
+# The events of a clone's PersistentVolumeClaim say why the driver refused to provision it, a
+# node out of room say, which the operator relays in the branch's status.
+- apiGroups:
+  - ""
+  resources:
+  - events
+  verbs:
+  - list
+{{- end }}
 {{- if and .Values.operator.dbBranchNamespaces (not .Values.namespaced) }}
 # `feature.db_branches[].namespace` runs a branch's pods in a namespace per session key
 # (`mirrord-<key>`). The operator creates those namespaces, lists them to find the ones no
@@ -794,7 +844,8 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   - delete
 # Branch DB pods store their data on per-branch PersistentVolumeClaims by default.
 # `get` lets the operator adopt an existing claim idempotently across restarts;
-# `delete` removes a stale claim left by a deleted branch that had the same name;
+# `delete` removes a stale claim left by a deleted branch that had the same name, and the
+# unprovisioned clone claim of a copy-on-write branch that failed while it waited;
 # `patch` marks a claim whose first load completed, which is what a pod replaced after
 # an eviction may be rebuilt on. Owner references handle regular cleanup.
 - apiGroups:
@@ -966,5 +1017,44 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   - create
   - get
 {{- end }}
+{{- end }}
+{{- if (.Values.cowDbBranching | default dict).enabled }}
+# Copy-on-write branching: the operator builds a snapshot with a Job in its own namespace,
+# reading the Secrets and ConfigMaps the branch's pod would read (the branching rules above
+# grant that) to copy them there; its Role in that namespace lets it write the copies. It
+# creates each build's Job suspended, watches the Jobs and their pods, and patches a Job to
+# resume it once a build slot is free. It watches the clone claims in the branches'
+# namespaces, which say when a node found a snapshot damaged, and lists them to find the
+# snapshots nobody uses anymore.
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+- apiGroups:
+  - ""
+  resources:
+  - persistentvolumeclaims
+  verbs:
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - pods/log
+  verbs:
+  - get
 {{- end }}
 {{- end }}

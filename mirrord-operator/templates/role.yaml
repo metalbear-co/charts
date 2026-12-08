@@ -71,3 +71,20 @@ rules:
   - create
   - delete
 {{- end }}
+{{- if (.Values.cowDbBranching | default dict).enabled }}
+# A snapshot build reads copies of the Secrets and ConfigMaps the branch's pod would read, and
+# the upload URLs it is handed in a Secret. The operator makes them here, where builds run,
+# keeps them current, and deletes them once the build ends, listing them by the label that
+# names their build.
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  - configmaps
+  verbs:
+  - get
+  - list
+  - create
+  - patch
+  - delete
+{{- end }}

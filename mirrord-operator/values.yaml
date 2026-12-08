@@ -205,6 +205,10 @@ operator:
   # user ClusterRole: set `operator.sessionsManagerUserRbac: false` to leave client access out of
   # those roles.
   #
+  # Client access to a scope also lets a developer replace that scope's tasks that turn on admission
+  # with `MIRRORD_REMOTE_ADMISSION`. A replaced task never runs its own code. It ends with the exit
+  # code of the developer's local process, or with 214 when the developer's session is lost first.
+  #
   # Sessions live in the operator's memory, so an operator rollout or restart ends them: the
   # stopping operator closes every assignment stream and data plane, and both sides register again
   # with the new one. That drain fits in the default `operator.terminationGracePeriodSeconds`. If
@@ -304,9 +308,18 @@ operator:
   # database credentials in the mirrord config instead of referencing
   # existing K8s Secrets.
   dbBranchingLiteralCredentials: true
-  # Enables the preview environments feature. Set to `false` to leave out the PreviewSession CRD
-  # and the operator permissions that preview environments need.
+  # Enables the preview environments feature. Set to `false` to leave out the PreviewSession CRD,
+  # the operator permissions that preview environments need, and the admission policy below.
   previewEnv: true
+  # With `previewEnv` on Kubernetes 1.30 or newer, installs the cluster-scoped
+  # `mirrord-operator-preview-copies` ValidatingAdmissionPolicy and its binding. They refuse a
+  # create or update of a PreviewSession that sets, changes or removes the labels and annotation
+  # that mark multi-cluster copies, unless the caller may create `mirrordclustersessions`
+  # cluster-wide. Unset counts as on, as after `helm upgrade --reuse-values` from a chart without
+  # this value. The manifest that `mirrord operator install` applies is rendered with this off:
+  # it is rendered without the cluster's version, and `mirrord operator install` and `uninstall`
+  # would fail on a cluster before 1.30 if the manifest included this kind.
+  previewCopyAdmissionPolicy: true
   # Records which Services mirrord sessions talk to, for the cluster topology view in the
   # dashboard. Makes the operator watch every Service and EndpointSlice in the cluster, and
   # grants it read access to EndpointSlices.
@@ -731,7 +744,9 @@ operator:
   # Sets log level for the logs printed to `stdout` by the operator container.
   #
   # See reference: https://docs.rs/tracing-subscriber/latest/tracing_subscriber/filter/struct.EnvFilter.html#directives.
-  logLevel: mirrord=info,operator=info,kube_runtime=warn
+  # `sessions_manager_core` logs when sessions-manager replaces a serverless task, and how the
+  # replacement ends.
+  logLevel: mirrord=info,operator=info,sessions_manager_core=info,kube_runtime=warn
 
   ## Sets the verbosity of everything the operator exports over OTel: the logs sent to
   ## `otelLogExportUrl` and the traces sent to `otelTraceExportUrl`. Defaults to `info`.
@@ -1109,6 +1124,13 @@ operator:
   ##   allowedImages:
   ##     - "registry.example.com/postgresql:*"
   ##     - "docker.io/library/postgres:*"
+  ##   # Start branches on a copy-on-write clone of a snapshot of their configuration instead
+  ##   # of copying the source each time; needs `cowDbBranching`. A branch's own `image` is
+  ##   # then allowed only when `allowedImages` is set and lists it, since its snapshot build
+  ##   # runs that image in the operator's namespace. Also available in `mysqlBranchConfig`,
+  ##   # `mariadbBranchConfig`, `mongodbBranchConfig` and `clickhouseBranchConfig`, where the
+  ##   # branch image must then start through the official image's entrypoint.
+  ##   cow: true
   ##   # Image pull secrets for the PostgreSQL branch pod.
   ##   # The pod will use following images:
   ##   # * .pgBranchConfig.dbPod.image
@@ -1192,7 +1214,16 @@ operator:
   ##     storageClassName: "fast-ssd"
   ##     # Requested per-branch PVC sizes. Default to `operator.dbBranching.databasePvcSize`
   ##     # / `initPvcSize` (20Gi each). The dump staged on the init volume is roughly the
-  ##     # size of the copied data.
+  ##     # size of the copied data. With `cow`, a snapshot build uploads at most the size its
+  ##     # data volume requests, rounded up to 4 GiB, plus 4 GiB, compressed (1 TiB at most):
+  ##     # `dataSize`, the request of an ephemeral `volume`, the `sizeLimit` of an emptyDir
+  ##     # `volume`, or `operator.dbBranching.databasePodVolumeLimit` for `kind: emptyDir` and
+  ##     # on a cluster without a default StorageClass. Where the StorageClass does not
+  ##     # enforce the requested size (local-path, NFS, EFS) or rounds it up, a larger database
+  ##     # fails its build until that size is raised. A data volume of no known size, such as
+  ##     # an emptyDir without `sizeLimit` or a hostPath, may upload 1 TiB, but the build's
+  ##     # work volume then follows `dataSize`, so a database larger than `dataSize` runs it
+  ##     # out of space.
   ##     dataSize: "50Gi"
   ##     initSize: "50Gi"
   ##     # PVC access modes, defaulting to ReadWriteOnce.
@@ -1854,3 +1885,176 @@ sso:
 
 # if you run on OpenShift, set this value to true to get a SCC in the yaml.
 openshift: false
+
+# Copy-on-write database branching. The first branch of a configuration builds a snapshot of
+# the copied data and uploads it to `store.bucket`; later branches with the same configuration
+# get a thin clone of it from a CSI driver that runs on the nodes `nodeSelector` picks, instead
+# of copying the source again. Available for PostgreSQL, MySQL, MariaDB, MongoDB and ClickHouse:
+# turn it on per database with `dbPod.cow` in its `<db>BranchConfig` (other databases ignore
+# `cow`). At least one of those databases' branching flags must be on.
+# Not supported with `namespaced: true`: the driver's provisioner needs claim access in every
+# namespace.
+# NOTE: the driver runs as a privileged DaemonSet (it manages device-mapper devices and
+# mounts volumes into pods), and needs Kubernetes 1.24 or newer (the bundled `csi-provisioner`
+# uses the v1 CSIStorageCapacity API).
+cowDbBranching:
+  # Turning this off again keeps the snapshots, and the driver keeps running while `store` is
+  # set, so branches still on a clone can end and their volumes be removed. Leave `store` set
+  # while any snapshots are left: the operator needs it to delete their objects when they are
+  # deleted or the chart is uninstalled. Unsetting it removes the driver, so only do that once
+  # no branch is on a clone.
+  enabled: false
+  image: ghcr.io/metalbear-co/operator-cow-csi
+  # Defaults to the chart's appVersion.
+  imageTag: ""
+  # Nodes that keep snapshots and run branch databases. Each needs the `dm_thin_pool` kernel
+  # module and a raw block device (`storage.device`).
+  nodeSelector:
+    mirrord.metalbear.co/cow-db-branching: "true"
+  tolerations: []
+  driverName: cow.csi.metalbear.co
+  # The operator makes one StorageClass per snapshot, named with this prefix and the snapshot's
+  # name, and deletes it with the snapshot: the scheduler asks the driver how much room a node
+  # has per class, and a node that does not hold a snapshot yet needs room to pull it too.
+  storageClassPrefix: mirrord-cow
+  storage:
+    # A raw block device the driver owns entirely, for example a local NVMe disk.
+    device: ""
+    # A sparse file under `hostDir` instead of a device, for test clusters only.
+    loopFile: ""
+    loopSize: 20Gi
+    # LVM volume group name; `$(NODE_NAME)` is expanded, which nodes sharing one kernel (kind,
+    # minikube) need.
+    vg: mirrord-cow
+    poolSize: 90%
+    chunkSize: 64Ki
+  # The node directory that holds `storage.loopFile`; the driver mounts it only then.
+  hostDir: /var/lib/mirrord-cow
+  kubeletDir: /var/lib/kubelet
+  store:
+    # S3 or S3-compatible bucket for the snapshots. Every cluster keeps its own under a prefix
+    # of its own. The operator writes, reads and deletes objects (s3:PutObject, s3:GetObject,
+    # s3:DeleteObject, s3:ListBucket); the driver only reads (s3:GetObject, s3:ListBucket).
+    # Without s3:ListBucket, S3 answers a missing object with 403 Forbidden rather than 404 Not
+    # Found, and branches whose snapshot lost an object wait out `cloneTimeoutSeconds` instead
+    # of failing at once and having the snapshot rebuilt.
+    bucket: ""
+    # Endpoint of an S3-compatible store, and the bucket's region. They apply to the snapshot
+    # store only, not to the operator's other AWS clients. Snapshot builds look a host up in the
+    # branch's source namespace first, where its users could answer for some names, so the
+    # operator does not start with one: a name of one or two labels, a Service port's name
+    # `<port>.<tcp|udp|sctp>.<service>`, or any name with a label `any` or `*`. IP addresses and
+    # names ending in a dot are accepted. Give a store in the cluster its Service's full name,
+    # such as `http://minio.storage.svc.cluster.local:9000`.
+    # This holds for an endpoint set in the AWS environment or a profile too.
+    endpoint: ""
+    region: ""
+    # Secret in the operator's namespace with `accessKeyId` and `secretAccessKey` keys, for
+    # the operator's writes, reads and deletes. Without one, the operator's ambient credentials
+    # apply, such as an IRSA role on its service account.
+    operatorCredentialsSecret: ""
+    # Environment of the driver only, for read-only credentials, for example
+    # `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from a Secret holding a read-only key.
+    # Without them, the driver's service account identity applies (`serviceAccount`).
+    driverEnv: []
+  serviceAccount:
+    # For example an IRSA role annotation granting read access to the bucket.
+    annotations: {}
+  # A snapshot no branch started on or used for this many seconds is deleted (7 days). Must be
+  # 1 or more.
+  snapshotIdleTtlSeconds: 604800
+  # A branch never starts from a snapshot older than this many seconds (30 days), counted from
+  # the start of its build (time it waited for a build slot does not count): the next one
+  # rebuilds it. Branches already running on the old snapshot are unaffected. Must be more than
+  # `buildTimeoutSeconds`.
+  snapshotMaxAgeSeconds: 2592000
+  # Every clone has the snapshot's size: the copied data times `headroomRatio` (1 or more) plus
+  # `headroom` (a quantity such as `2Gi` or `2G`), and a few percent on top for the filesystem
+  # itself. What the two add to the data is about what a branch can write. Both are
+  # fixed into a snapshot when it is built, so a change reaches existing snapshots only once
+  # they are rebuilt (after `snapshotMaxAgeSeconds`, or once deleted).
+  headroomRatio: 1.5
+  headroom: 2Gi
+  # What each clone books against its node's pool, out of the snapshot's stored data: that
+  # times `ratio`, plus `overhead` (a quantity such as `2Gi`), never more than the clone's
+  # size. The snapshot's base itself is booked once per node. The scheduler places a clone only
+  # where its booking fits. A lower booking fits more clones on a node, but a pool whose clones
+  # write more than they booked fills up, and then writes fail for every clone on that node;
+  # raise `ratio` or `overhead` to the writes your branches make. Changes apply to new clones.
+  booking:
+    ratio: 1.5
+    overhead: "0"
+  # A snapshot build running longer than this many seconds fails (6 hours). Must be 1 or more.
+  buildTimeoutSeconds: 21600
+  # A branch fails when its clone is not made this many seconds after its pod was created
+  # (1 hour). That is mostly the time a node without the snapshot takes to pull it, queue
+  # included: raise it for snapshots that take longer to download.
+  cloneTimeoutSeconds: 3600
+  # Snapshot builds that run at once, in the operator's namespace; branches needing another
+  # wait for one to finish.
+  maxConcurrentBuilds: 2
+  # Snapshot builds run in the operator's namespace and connect to the source from there, so the
+  # branch namespace's network policies don't apply to them. This NetworkPolicy keeps a build
+  # from reaching anything but DNS, the bucket, and the sources listed here: without it, a
+  # branch could copy any database the operator's namespace can reach.
+  buildNetworkPolicy:
+    enabled: true
+    # NetworkPolicy egress rules (`to` and `ports`) for the databases builds may copy from.
+    # Builds of a source missing here fail to connect.
+    sources: []
+    #  - to:
+    #      - namespaceSelector:
+    #          matchLabels:
+    #            kubernetes.io/metadata.name: databases
+    #    ports:
+    #      - port: 5432
+    #        protocol: TCP
+    # Egress rules for the bucket. The default allows HTTPS anywhere; narrow it to the store's
+    # addresses, or set an S3-compatible store's own port.
+    store:
+      - ports:
+          - port: 443
+            protocol: TCP
+    # Allows DNS (ports 53 and 5353, OpenShift's) to any address.
+    dns: true
+  # Bases no clone uses are evicted from a node after this many seconds (1 day), or sooner,
+  # least recently used first, while its pool is above the high watermark: 80% of the thin
+  # pool's data or metadata. A node above it takes no new clones, and the driver puts a
+  # `PoolHighWatermark` Warning event on the Node, repeated every 10 minutes while it stays
+  # above.
+  baseRetentionSeconds: 86400
+  # How often each node looks for bases past `baseRetentionSeconds`, in seconds (5 minutes).
+  # Must be 1 or more.
+  baseRetentionIntervalSeconds: 300
+  # A base's last use is recorded at most this often, in seconds (1 hour), each time with one
+  # LVM command. `baseRetentionSeconds` counts from the recorded use, so a base can be evicted
+  # up to this much sooner. Must not be negative.
+  baseLastUsedResolutionSeconds: 3600
+  # A clone waiting for its node to pull the snapshot stays on the snapshot build it started
+  # on, and keeps that build's base from eviction once pulled, while the provisioner is trying
+  # to make it and for this many seconds (1 hour) after its last try ended, as when the claim
+  # was deleted mid-pull. Must be 60 or more, since the provisioner waits up to 30 seconds
+  # between tries.
+  pinTtlSeconds: 3600
+  # Snapshots each node pulls at once; clones needing another wait for one to finish. Must be
+  # 1 or more.
+  maxConcurrentPulls: 2
+  # Requests to the bucket in flight per pull. Must be 1 or more. Each request holds up to
+  # about 8MiB of the driver's memory, twice the 4MiB frame size the driver pulls, so a node's
+  # pulls take up to maxConcurrentPulls times pullConcurrency times 8MiB (128MiB by default).
+  # The chart refuses more than half of `limits.memory`, unless the limit is unset or not a
+  # whole number with an optional suffix (`1Gi`, `512M`), which it leaves unchecked.
+  pullConcurrency: 8
+  # Each node removes the clones left on it whose PersistentVolume is gone: after an uninstall
+  # that outran a branch's teardown, say. Left there, a clone also keeps its base from being
+  # evicted. Set to true to only log the clones the sweep would remove.
+  sweepDryRun: false
+  sidecars:
+    provisioner: registry.k8s.io/sig-storage/csi-provisioner:v6.4.0
+    nodeDriverRegistrar: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.18.0
+    livenessProbe: registry.k8s.io/sig-storage/livenessprobe:v2.20.0
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 1Gi

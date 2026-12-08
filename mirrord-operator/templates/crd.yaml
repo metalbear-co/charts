@@ -6508,6 +6508,16 @@ spec:
                 - propertiesListName
                 - propertiesListNamespace
                 type: object
+              cowSnapshotBuild:
+                description: Objects of one build of a copy-on-write database snapshot in the snapshot store.
+                nullable: true
+                properties:
+                  prefix:
+                    description: Key prefix of the build's objects in the snapshot store.
+                    type: string
+                required:
+                - prefix
+                type: object
               gcpPubsubResource:
                 description: |-
                   Temporary Google Cloud Pub/Sub resource (topic or subscription) created for queue
@@ -6710,6 +6720,16 @@ spec:
                       - prefix
                       - propertiesListName
                       - propertiesListNamespace
+                      type: object
+                    cowSnapshotBuild:
+                      description: Objects of one build of a copy-on-write database snapshot in the snapshot store.
+                      nullable: true
+                      properties:
+                        prefix:
+                          description: Key prefix of the build's objects in the snapshot store.
+                          type: string
+                      required:
+                      - prefix
                       type: object
                     gcpPubsubResource:
                       description: |-
@@ -8388,10 +8408,13 @@ spec:
                 description: |-
                   Public host at which this preview is reachable through `mirrord-share-ingress`.
 
-                  Minted by the operator as `<slug>.<shareDomain>` when the session uses the default
-                  key-derived baggage filter and the operator is configured with a share domain.
-                  `None` for sessions with a custom HTTP filter, when share-ingress is not configured,
-                  or when running against an older operator that does not set this field.
+                  Minted by the operator as `<slug>.<shareDomain>` when the operator is configured with a
+                  share domain, whatever the session's HTTP filter. A session with a custom filter also
+                  routes requests that carry the `baggage: mirrord-session=<key>` header share-ingress
+                  injects, so its own filter keeps working while the share link reaches the preview.
+                  `None` when share-ingress is not configured, or when running against an older operator
+                  that does not set this field. Operators before 3.198.0 mint no share host for sessions
+                  with a custom HTTP filter.
                 nullable: true
                 type: string
               sharePort:
@@ -9704,6 +9727,319 @@ spec:
     subresources:
       status: {}
 {{ end }}
+{{ if or (.Values.cowDbBranching | default dict).enabled .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching }}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: branchdatabasesnapshots.dbs.mirrord.metalbear.co
+spec:
+  group: dbs.mirrord.metalbear.co
+  names:
+    categories:
+    - mirrord
+    kind: BranchDatabaseSnapshot
+    plural: branchdatabasesnapshots
+    singular: branchdatabasesnapshot
+  scope: Cluster
+  versions:
+  - additionalPrinterColumns:
+    - description: Database dialect of the snapshot.
+      jsonPath: .spec.dialect
+      name: Dialect
+      type: string
+    - description: Whether the snapshot is building, ready, or failed.
+      jsonPath: .status.phase
+      name: Phase
+      type: string
+    - description: Size of every clone of the current build, in bytes.
+      jsonPath: .status.build.report.imageBytes
+      name: Size
+      type: string
+    - description: When a branch last used the snapshot.
+      jsonPath: .status.lastUsed
+      name: Last Used
+      type: date
+    - description: Why the build failed.
+      jsonPath: .status.error
+      name: Error
+      priority: 1
+      type: string
+    - description: Time since the snapshot was created.
+      jsonPath: .metadata.creationTimestamp
+      name: Age
+      type: date
+    name: v1alpha1
+    schema:
+      openAPIV3Schema:
+        description: Auto-generated derived type for BranchDatabaseSnapshotSpec via `CustomResource`
+        properties:
+          spec:
+            properties:
+              buildNamespace:
+                description: |-
+                  Namespace the build Job runs in: the operator's, with copies of the Secrets and
+                  ConfigMaps the first branch would have read.
+                type: string
+              dialect:
+                description: Dialect of the branches that use the snapshot, as `BranchDatabase` names it.
+                type: string
+            required:
+            - buildNamespace
+            - dialect
+            type: object
+          status:
+            nullable: true
+            properties:
+              build:
+                description: |-
+                  The current build, once it has started. A rebuild gets a fresh one, so a node never
+                  mistakes an older build's base for it.
+                nullable: true
+                properties:
+                  damaged:
+                    description: |-
+                      Whether a node found the build damaged in the store: an object of it missing, shorter
+                      than the build wrote it, or holding data that fails its digest. No node without the
+                      build's base can clone it, so the next branch builds the snapshot again.
+                    type: boolean
+                  finished:
+                    description: |-
+                      When the build succeeded or failed. A failed build without it lost its pod before the
+                      pod could say how it went: it is built again at once, where a failure with a time is
+                      held for a while.
+                    format: date-time
+                    nullable: true
+                    type: string
+                  id:
+                    description: Identifies the build, and names its Job and its prefix in the store.
+                    type: string
+                  prefix:
+                    description: Key prefix of the build's objects in the store.
+                    type: string
+                  ranFrom:
+                    description: |-
+                      When the build's Job got its build slot and ran, as the Job's start time says. The
+                      build's age counts from it, so the time it waited for a slot does not make it old;
+                      `started` keeps the order of the queue.
+                    format: date-time
+                    nullable: true
+                    type: string
+                  report:
+                    description: |-
+                      What the build reported once it succeeded. A clone can be made only of a build with
+                      one; a retired build without one never became ready, and is only kept to have its
+                      objects deleted.
+                    nullable: true
+                    properties:
+                      imageBytes:
+                        description: Size of the image, which is the size of every clone.
+                        format: uint64
+                        minimum: 0.0
+                        type: integer
+                      manifestDigest:
+                        description: BLAKE3 digest of the build's manifest (`blake3:` and 64 hex digits).
+                        type: string
+                      sourceLogin:
+                        description: |-
+                          Whether the build gave the branch a login for the source user under the source
+                          password, as the init container reports for a branch it seeds itself.
+                        type: boolean
+                      sourceNames:
+                        description: |-
+                          Names of the sources the build copied from, as mirrord policies match them. Each branch
+                          checks them against its own policies, since a clone runs no init container to do it.
+                        items:
+                          type: string
+                        type: array
+                      storedBytes:
+                        description: |-
+                          Bytes of the image that are stored: what a node that does not have the build yet
+                          pulls and keeps for it. The driver counts them against such a node's capacity.
+                        format: uint64
+                        minimum: 0.0
+                        type: integer
+                      warning:
+                        description: |-
+                          Warnings the build raised, from its init container and from the database's own seeding,
+                          carried to every branch of the build.
+                        nullable: true
+                        type: string
+                    required:
+                    - imageBytes
+                    - manifestDigest
+                    - storedBytes
+                    type: object
+                  started:
+                    description: |-
+                      When a branch requested the build. To the microsecond, since builds that start together
+                      are ordered by it for the cap on concurrent builds.
+                    format: date-time
+                    type: string
+                required:
+                - id
+                - prefix
+                - started
+                type: object
+              claims:
+                description: The claims the driver may provision a clone for.
+                items:
+                  properties:
+                    admitted:
+                      description: When the claim was listed, which comes before the claim itself is created.
+                      format: date-time
+                      nullable: true
+                      type: string
+                    build:
+                      description: |-
+                        Id of the build that was ready when the claim was listed: the one the branch was
+                        checked against and its claim sized for, so the one the driver clones while it is kept.
+                      nullable: true
+                      type: string
+                    name:
+                      type: string
+                    namespace:
+                      type: string
+                    uid:
+                      description: |-
+                        UID of the claim the operator created under the name. Only that claim gets a clone: a
+                        claim someone else creates under the same name has another UID.
+                      nullable: true
+                      type: string
+                  required:
+                  - name
+                  - namespace
+                  type: object
+                type: array
+              error:
+                description: Why the build failed.
+                nullable: true
+                type: string
+              lastUsed:
+                description: |-
+                  When a branch last started on the snapshot or still used it. Unused for the idle TTL,
+                  the snapshot is deleted with its objects in the store.
+                format: date-time
+                nullable: true
+                type: string
+              lostBuilds:
+                description: |-
+                  Builds in a row whose pod was lost before it could say how the build went, such as with
+                  its node. Such a build is run again at once, up to a few times.
+                format: uint32
+                minimum: 0.0
+                type: integer
+              phase:
+                enum:
+                - Building
+                - Ready
+                - Failed
+                - Unknown
+                nullable: true
+                type: string
+              retired:
+                description: |-
+                  Builds a rebuild replaced, deleted an hour after the rebuild is ready, or later, once
+                  no claim listed on them still waits for its clone. A claim listed on one is still
+                  cloned from it, and gets its report rather than the rebuild's.
+                items:
+                  description: "One build of the snapshot: the Job that makes the image and the objects it uploads."
+                  properties:
+                    damaged:
+                      description: |-
+                        Whether a node found the build damaged in the store: an object of it missing, shorter
+                        than the build wrote it, or holding data that fails its digest. No node without the
+                        build's base can clone it, so the next branch builds the snapshot again.
+                      type: boolean
+                    finished:
+                      description: |-
+                        When the build succeeded or failed. A failed build without it lost its pod before the
+                        pod could say how it went: it is built again at once, where a failure with a time is
+                        held for a while.
+                      format: date-time
+                      nullable: true
+                      type: string
+                    id:
+                      description: Identifies the build, and names its Job and its prefix in the store.
+                      type: string
+                    prefix:
+                      description: Key prefix of the build's objects in the store.
+                      type: string
+                    ranFrom:
+                      description: |-
+                        When the build's Job got its build slot and ran, as the Job's start time says. The
+                        build's age counts from it, so the time it waited for a slot does not make it old;
+                        `started` keeps the order of the queue.
+                      format: date-time
+                      nullable: true
+                      type: string
+                    report:
+                      description: |-
+                        What the build reported once it succeeded. A clone can be made only of a build with
+                        one; a retired build without one never became ready, and is only kept to have its
+                        objects deleted.
+                      nullable: true
+                      properties:
+                        imageBytes:
+                          description: Size of the image, which is the size of every clone.
+                          format: uint64
+                          minimum: 0.0
+                          type: integer
+                        manifestDigest:
+                          description: BLAKE3 digest of the build's manifest (`blake3:` and 64 hex digits).
+                          type: string
+                        sourceLogin:
+                          description: |-
+                            Whether the build gave the branch a login for the source user under the source
+                            password, as the init container reports for a branch it seeds itself.
+                          type: boolean
+                        sourceNames:
+                          description: |-
+                            Names of the sources the build copied from, as mirrord policies match them. Each branch
+                            checks them against its own policies, since a clone runs no init container to do it.
+                          items:
+                            type: string
+                          type: array
+                        storedBytes:
+                          description: |-
+                            Bytes of the image that are stored: what a node that does not have the build yet
+                            pulls and keeps for it. The driver counts them against such a node's capacity.
+                          format: uint64
+                          minimum: 0.0
+                          type: integer
+                        warning:
+                          description: |-
+                            Warnings the build raised, from its init container and from the database's own seeding,
+                            carried to every branch of the build.
+                          nullable: true
+                          type: string
+                      required:
+                      - imageBytes
+                      - manifestDigest
+                      - storedBytes
+                      type: object
+                    started:
+                      description: |-
+                        When a branch requested the build. To the microsecond, since builds that start together
+                        are ordered by it for the cap on concurrent builds.
+                      format: date-time
+                      type: string
+                  required:
+                  - id
+                  - prefix
+                  - started
+                  type: object
+                type: array
+            type: object
+        required:
+        - spec
+        title: BranchDatabaseSnapshot
+        type: object
+    served: true
+    storage: true
+    subresources:
+      status: {}
+{{ end }}
 {{ if or .Values.operator.gcpPubsubSplitting .Values.operator.azureServiceBusSplitting .Values.operator.sqsSplitting .Values.operator.redisPubsubSplitting .Values.operator.temporalSplitting .Values.operator.kafkaSplitting .Values.operator.rmqSplitting .Values.operator.bullmqSplitting .Values.operator.natsSplitting .Values.operator.natsPubsubSplitting .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching }}
 ---
 apiVersion: apiextensions.k8s.io/v1
@@ -9844,7 +10180,13 @@ spec:
                   How long (in seconds) at most the patched workload gets to finish consuming the split queue
                   after `ttl` elapses, before the queue is deleted and the target unpatched. The
                   window ends early once the queue is drained. `Some(0)` tears down immediately, `None` means
-                  no cap.
+                  no cap. A Temporal task queue is the exception to `None`: the operator waits for at most
+                  60 seconds for the workload to take the tasks it holds for it, because the workload gets
+                  no new tasks from that task queue during the wait. The wait also covers the polls the
+                  operator has in flight on the task queue, which end within about 30 seconds, the Temporal
+                  client's call timeout, so the drain of a Temporal split that holds no task still lasts about
+                  that long, or `drainTimeout` when that is shorter: aborting a poll loses a task the server
+                  already handed to it.
                 format: uint32
                 minimum: 0.0
                 nullable: true
@@ -11883,8 +12225,9 @@ spec:
                         kind, the split stops polling that original task queue for that kind, so none of its virtual
                         queues receives such tasks until the full queue is below the cap again; the split's other task
                         queues, and another split's polls of the same task queue, keep flowing. No task is dropped while
-                        the split runs; a split that ends or an operator restart drops the buffered tasks, which Temporal
-                        dispatches again when their timeouts run out. A session's tasks go to the main queue when the
+                        the split runs; a split that ends drops the tasks its drain left (see `drainTimeout`) and an
+                        operator restart drops every buffered task, which Temporal dispatches again when their
+                        timeouts run out. A session's tasks go to the main queue when the
                         session ends, while a split resumed after an operator restart ingests before the session
                         re-attaches, or when the session's filter fails to evaluate. A full queue no worker polls (a
                         target scaled to zero, a session worker that is not running) holds the split's polls of the task

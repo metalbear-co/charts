@@ -1,0 +1,35 @@
+license:
+  file:
+    secret: mirrord-operator-license
+    data:
+      license.pem: "DOESN'TNEEDTOBOOTSOITCANBEINVALID"
+
+operator:
+  pgBranching: true
+  pgBranchConfig:
+    dbPod:
+      cow: true
+
+cowDbBranching:
+  enabled: true
+  storage:
+    device: /dev/nvme1n1
+  store:
+    bucket: branch-snapshots
+    region: eu-west-1
+  snapshotIdleTtlSeconds: 604800
+  baseRetentionSeconds: 86400
+  baseRetentionIntervalSeconds: 300
+  baseLastUsedResolutionSeconds: 3600
+  pinTtlSeconds: 3600
+  maxConcurrentPulls: 2
+  pullConcurrency: 8
+  buildNetworkPolicy:
+    sources:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: databases
+        ports:
+          - port: 5432
+            protocol: TCP

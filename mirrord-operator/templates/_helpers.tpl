@@ -588,3 +588,41 @@ variable that references another must sort after it.
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/* The copy-on-write CSI driver's image, which also runs the last step of snapshot builds. */}}
+{{- define "mirrord-operator.cowImage" -}}
+{{ .Values.cowDbBranching.image }}:{{ default .Chart.AppVersion .Values.cowDbBranching.imageTag }}
+{{- end }}
+
+{{/*
+A byte quantity as written: a string (`2Gi`, `90%`) as it is, and a plain number as an integer.
+YAML numbers reach templates as floats, which print large values in exponent form.
+*/}}
+{{- define "mirrord-operator.quantity" -}}
+{{- if kindIs "string" . }}{{ . }}{{ else }}{{ int64 . }}{{ end }}
+{{- end }}
+
+{{/*
+The bytes of a quantity that is a whole number with an optional binary (`Ki` to `Ti`) or decimal
+(`k` to `T`) suffix, such as `1Gi` or `512M`; nothing for anything else, such as `1.5Gi` or
+`1e9`, which the caller then cannot check.
+*/}}
+{{- define "mirrord-operator.quantityBytes" -}}
+{{- $quantity := include "mirrord-operator.quantity" . -}}
+{{- $pattern := "^([0-9]+)(Ki|Mi|Gi|Ti|k|M|G|T)?$" -}}
+{{- if regexMatch $pattern $quantity -}}
+{{- $units := dict "" 1 "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 "k" 1000 "M" 1000000 "G" 1000000000 "T" 1000000000000 -}}
+{{- $number := regexReplaceAll $pattern $quantity "${1}" | int64 -}}
+{{- $unit := regexReplaceAll $pattern $quantity "${2}" -}}
+{{- mul $number (get $units $unit) -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+Whether the copy-on-write CSI driver runs: while copy-on-write is on, and after it is turned off
+for as long as its store is set, so clones made before can still be unmounted and removed.
+*/}}
+{{- define "mirrord-operator.cowDriver" -}}
+{{- $cow := .Values.cowDbBranching | default dict -}}
+{{- if or $cow.enabled ($cow.store | default dict).bucket -}}true{{- end -}}
+{{- end }}

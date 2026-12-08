@@ -1,0 +1,18 @@
+license:
+  file:
+    secret: mirrord-operator-license
+    data:
+      license.pem: "DOESN'TNEEDTOBOOTSOITCANBEINVALID"
+
+operator:
+  clickhouseBranching: true
+  clickhouseBranchConfig:
+    dbPod:
+      cow: true
+
+cowDbBranching:
+  enabled: true
+  storage:
+    device: /dev/nvme1n1
+  store:
+    bucket: branch-snapshots

@@ -177,6 +177,60 @@ spec:
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.mysqlBranching }}
         - name: OPERATOR_MARIADB_BRANCHING
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.mariadbBranching }}
+        {{- /* An upgrade that reuses the values of a release from before these existed has
+               neither block. */}}
+        {{- $cow := .Values.cowDbBranching | default dict }}
+        {{- $cowStore := $cow.store | default dict }}
+        {{- if $cow.enabled }}
+        - name: OPERATOR_COW_DB_BRANCHING
+          value: "true"
+        - name: OPERATOR_COW_STORAGE_CLASS_PREFIX
+          value: {{ $cow.storageClassPrefix | quote }}
+        - name: OPERATOR_COW_DRIVER_NAME
+          value: {{ $cow.driverName | quote }}
+        - name: OPERATOR_COW_IMAGE
+          value: {{ include "mirrord-operator.cowImage" . | quote }}
+        - name: OPERATOR_COW_IDLE_TTL_SECS
+          value: {{ $cow.snapshotIdleTtlSeconds | int64 | toString | quote }}
+        - name: OPERATOR_COW_MAX_AGE_SECS
+          value: {{ $cow.snapshotMaxAgeSeconds | int64 | toString | quote }}
+        - name: OPERATOR_COW_HEADROOM_RATIO
+          value: {{ $cow.headroomRatio | quote }}
+        - name: OPERATOR_COW_HEADROOM
+          value: {{ include "mirrord-operator.quantity" $cow.headroom | quote }}
+        - name: OPERATOR_COW_CLONE_TIMEOUT_SECS
+          value: {{ $cow.cloneTimeoutSeconds | int64 | toString | quote }}
+        - name: OPERATOR_COW_BUILD_TIMEOUT_SECS
+          value: {{ $cow.buildTimeoutSeconds | int64 | toString | quote }}
+        - name: OPERATOR_COW_MAX_CONCURRENT_BUILDS
+          value: {{ $cow.maxConcurrentBuilds | int64 | toString | quote }}
+        {{- end }}
+        {{- /* The store outlives `enabled`: with copy-on-write off the operator still deletes the
+               objects of the builds made before, as their snapshots go. */}}
+        {{- if or $cow.enabled $cowStore.bucket }}
+        - name: OPERATOR_COW_BUCKET
+          value: {{ required "cowDbBranching.store.bucket is required" $cow.store.bucket | quote }}
+        {{- with $cow.store.endpoint }}
+        - name: OPERATOR_COW_STORE_ENDPOINT
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with $cow.store.region }}
+        - name: OPERATOR_COW_STORE_REGION
+          value: {{ . | quote }}
+        {{- end }}
+        {{- with $cow.store.operatorCredentialsSecret }}
+        - name: OPERATOR_COW_STORE_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: {{ . }}
+              key: accessKeyId
+        - name: OPERATOR_COW_STORE_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: {{ . }}
+              key: secretAccessKey
+        {{- end }}
+        {{- end }}
         - name: OPERATOR_PG_BRANCHING
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.pgBranching }}
         - name: OPERATOR_MONGODB_BRANCHING

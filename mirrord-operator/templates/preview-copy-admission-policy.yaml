@@ -1,0 +1,82 @@
+{{- if and .Values.operator.previewEnv (or (not (hasKey .Values.operator "previewCopyAdmissionPolicy")) .Values.operator.previewCopyAdmissionPolicy) (semverCompare ">=1.30.0-0" .Capabilities.KubeVersion.Version) }}
+{{- /* Keeps the labels and the annotation that mark a `PreviewSession` as a multi-cluster copy
+     for the operator's own identities. The multi-cluster primary sets them on the copies it
+     creates in other clusters, and the operator then runs the copy's queue split with the
+     broker resources the annotation names and gives the copy no license seat. A caller that
+     sets, changes or removes any of them must be allowed to `create` `mirrordclustersessions`
+     cluster-wide, the same check the operator applies to a child session's connect: the
+     operator and the primary's credential (`mirrord-operator-envoy-remote`) hold that verb,
+     `mirrord-operator-user` does not. Updates that leave them as they are, such as the
+     operator's finalizer patches, pass without the check.
+     `ValidatingAdmissionPolicy` is served from Kubernetes 1.30 on; older clusters get no
+     policy. `operator.previewCopyAdmissionPolicy=false` leaves it out too, which the manifest
+     for `mirrord operator install` sets, since that manifest is rendered without the cluster's
+     version and must apply on any cluster. An unset value counts as on, so an upgrade with
+     `--reuse-values` from a chart without it keeps the check. The keys must match
+     `PREVIEW_COPY_LABELS` and `PREVIEW_COPY_ANNOTATIONS` in
+     `crates/operator-metadata/src/controller.rs`, which a unit test in `target.rs` checks. */}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: mirrord-operator-preview-copies
+  {{- if .Values.operator.annotations }}
+  annotations:
+    {{- include "mirrord-operator.annotations" . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["preview.mirrord.metalbear.co"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["previewsessions"]
+  variables:
+    - name: labelKeys
+      expression: "['operator.metalbear.co/preview-split-only', 'operator.metalbear.co/preview-replica']"
+    - name: annotationKeys
+      expression: "['operator.metalbear.co/preview-split-tmp-resources']"
+    # One entry per key: `unset`, or `set:` followed by its value, so an empty value still
+    # differs from a missing key.
+    - name: markers
+      expression: >-
+        variables.labelKeys.map(key, has(object.metadata.labels) && key in object.metadata.labels
+          ? 'set:' + object.metadata.labels[key] : 'unset')
+        + variables.annotationKeys.map(key, has(object.metadata.annotations) && key in object.metadata.annotations
+          ? 'set:' + object.metadata.annotations[key] : 'unset')
+    # The same entries for the stored object, which a create does not have.
+    - name: oldMarkers
+      expression: >-
+        request.operation == 'CREATE' ? [] :
+        variables.labelKeys.map(key, has(oldObject.metadata.labels) && key in oldObject.metadata.labels
+          ? 'set:' + oldObject.metadata.labels[key] : 'unset')
+        + variables.annotationKeys.map(key, has(oldObject.metadata.annotations) && key in oldObject.metadata.annotations
+          ? 'set:' + oldObject.metadata.annotations[key] : 'unset')
+  validations:
+    - expression: >-
+        (request.operation == 'CREATE'
+          ? variables.markers.all(marker, marker == 'unset')
+          : variables.markers == variables.oldMarkers)
+        || authorizer.group('mirrord.metalbear.co').resource('mirrordclustersessions').check('create').allowed()
+      reason: Forbidden
+      message: >-
+        The labels operator.metalbear.co/preview-split-only and operator.metalbear.co/preview-replica
+        and the annotation operator.metalbear.co/preview-split-tmp-resources are set by the mirrord
+        operator only. Remove them from the PreviewSession and try again.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: mirrord-operator-preview-copies
+  {{- if .Values.operator.annotations }}
+  annotations:
+    {{- include "mirrord-operator.annotations" . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+spec:
+  policyName: mirrord-operator-preview-copies
+  validationActions: ["Deny"]
+{{- end }}

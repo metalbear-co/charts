@@ -54,6 +54,16 @@ assert_render_fails() {
   fi
 }
 
+# The counterpart of `assert_render_fails` at a check's boundary: fail unless the chart renders with
+# the arguments, which go to `helm template`.
+assert_renders() {
+  if ! output=$(helm template "$@" mirrord-operator ./mirrord-operator 2>&1); then
+    echo "chart refused to render with $*:"
+    echo "$output"
+    exit 1
+  fi
+}
+
 # `$1` is the values file. `$2` is `yes` when queue splitting stays on. `list` and `delete` are
 # always required and are not limited to one name. `get` and `patch` on the chart-owned
 # configuration appear only while a splitting broker is on.
@@ -221,12 +231,47 @@ for file in test_values/mirrord-operator/*.yaml; do
     # A port below 1024 needs a sysctl that the API server rejects on a host-network pod, while
     # 1024 must render.
     assert_render_fails "operator.port is 1023. On the host network, the operator needs a port from 1024 to 65535" -f "$file" --set operator.port=1023
-    if ! helm template -f "$file" --set operator.port=1024 mirrord-operator ./mirrord-operator > /dev/null; then
-      echo "chart refused a host-network operator on port 1024"
-      exit 1
-    fi
+    assert_renders -f "$file" --set operator.port=1024
     # The Kafka splitting sidecar is not supported on the host network.
     assert_render_fails "operator.hostNetwork does not support the Kafka splitting sidecar" -f "$file" --set operator.kafkaSplitting=true --set operator.kafkaSplittingSidecar.enabled=true
+    helm install -f "$file" mirrord-operator ./mirrord-operator --wait
+    helm uninstall mirrord-operator --wait
+    wait_for_namespace_deletion "$file"
+  elif [ "$file" = "test_values/mirrord-operator/cow_db_branching.yaml" ]; then
+    echo "running with helm template and asserting the copy-on-write driver's checks"
+    assert_render_fails "cowDbBranching.baseRetentionIntervalSeconds must be 1 or more" -f "$file" --set cowDbBranching.baseRetentionIntervalSeconds=0
+    assert_renders -f "$file" --set cowDbBranching.baseRetentionIntervalSeconds=1
+    assert_render_fails "cowDbBranching.baseLastUsedResolutionSeconds must not be negative" -f "$file" --set cowDbBranching.baseLastUsedResolutionSeconds=-1
+    assert_renders -f "$file" --set cowDbBranching.baseLastUsedResolutionSeconds=0
+    assert_render_fails "cowDbBranching.pinTtlSeconds must be 60 or more" -f "$file" --set cowDbBranching.pinTtlSeconds=59
+    assert_renders -f "$file" --set cowDbBranching.pinTtlSeconds=60
+    assert_render_fails "cowDbBranching.maxConcurrentPulls must be 1 or more" -f "$file" --set cowDbBranching.maxConcurrentPulls=0
+    assert_render_fails "cowDbBranching.pullConcurrency must be 1 or more" -f "$file" --set cowDbBranching.pullConcurrency=0
+    assert_renders -f "$file" --set cowDbBranching.pullConcurrency=1
+    # Pulls may take at most half of the driver's memory limit, at 8MiB per request in flight:
+    # each pair below is one request, or one unit of the limit, either side of that, in every
+    # unit the chart reads. The defaults' 16 requests take 128MiB.
+    memory="more than half of cowDbBranching.limits.memory"
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=268435455
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=268435456
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=262143Ki
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=262144Ki
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=255Mi
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=256Mi
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=1Gi --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=65
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=1Gi --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=64
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=1Ti --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=65537
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=1Ti --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=65536
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=268435k
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=268436k
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=268M
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=269M
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=1G --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=60
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=1G --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=59
+    assert_render_fails "$memory" -f "$file" --set cowDbBranching.limits.memory=1T --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=59605
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=1T --set cowDbBranching.maxConcurrentPulls=1 --set cowDbBranching.pullConcurrency=59604
+    # A limit the chart cannot read is left to the cluster.
+    assert_renders -f "$file" --set cowDbBranching.limits.memory=1.5Gi --set cowDbBranching.maxConcurrentPulls=1000
     helm install -f "$file" mirrord-operator ./mirrord-operator --wait
     helm uninstall mirrord-operator --wait
     wait_for_namespace_deletion "$file"

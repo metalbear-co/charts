@@ -1,0 +1,511 @@
+{{- if include "mirrord-operator.cowDriver" . }}
+{{- $cow := .Values.cowDbBranching }}
+{{- if .Values.namespaced }}
+{{- fail "cowDbBranching is not supported with namespaced: true: the CSI driver's provisioner needs claim access in every namespace." }}
+{{- end }}
+{{- $op := .Values.operator }}
+{{- if and $cow.enabled (not (or $op.pgBranching $op.mysqlBranching $op.mariadbBranching $op.mongodbBranching $op.clickhouseBranching)) }}
+{{- fail "cowDbBranching needs a database with copy-on-write branches: turn on operator.pgBranching, operator.mysqlBranching, operator.mariadbBranching, operator.mongodbBranching or operator.clickhouseBranching." }}
+{{- end }}
+{{- $prefix := toString $cow.storageClassPrefix }}
+{{- if or (gt (len $prefix) 63) (not (regexMatch "^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)*$" $prefix)) }}
+{{- fail "cowDbBranching.storageClassPrefix must start a StorageClass name: at most 63 characters, in parts of lowercase letters, digits and `-` joined by `.`, each part starting and ending with a letter or digit." }}
+{{- end }}
+{{- if lt (float64 $cow.headroomRatio) 1.0 }}
+{{- fail "cowDbBranching.headroomRatio must be 1 or more: a snapshot is never smaller than the data it copies." }}
+{{- end }}
+{{- if lt (int64 $cow.maxConcurrentBuilds) 1 }}
+{{- fail "cowDbBranching.maxConcurrentBuilds must be 1 or more: with none allowed, no snapshot is ever built." }}
+{{- end }}
+{{- if lt (int64 $cow.cloneTimeoutSeconds) 1 }}
+{{- fail "cowDbBranching.cloneTimeoutSeconds must be 1 or more: no clone could wait for its node to pull the snapshot." }}
+{{- end }}
+{{- if lt (float64 $cow.booking.ratio) 0.0 }}
+{{- fail "cowDbBranching.booking.ratio must not be negative." }}
+{{- end }}
+{{- if lt (int64 $cow.buildTimeoutSeconds) 1 }}
+{{- fail "cowDbBranching.buildTimeoutSeconds must be 1 or more: a build with no time to run fails before it copies anything." }}
+{{- end }}
+{{- if lt (int64 $cow.snapshotIdleTtlSeconds) 1 }}
+{{- fail "cowDbBranching.snapshotIdleTtlSeconds must be 1 or more: a snapshot would be deleted as soon as it is ready, before its first branch clones it." }}
+{{- end }}
+{{- if lt (int64 $cow.snapshotMaxAgeSeconds) 1 }}
+{{- fail "cowDbBranching.snapshotMaxAgeSeconds must be 1 or more: a snapshot that is too old at once is rebuilt for every branch." }}
+{{- end }}
+{{- if le (int64 $cow.snapshotMaxAgeSeconds) (int64 $cow.buildTimeoutSeconds) }}
+{{- fail "cowDbBranching.snapshotMaxAgeSeconds must be more than buildTimeoutSeconds: a snapshot's age counts from the start of its build, so one that takes longer than the max age is too old once ready and is built again forever." }}
+{{- end }}
+{{- if lt (int64 $cow.baseRetentionIntervalSeconds) 1 }}
+{{- fail "cowDbBranching.baseRetentionIntervalSeconds must be 1 or more." }}
+{{- end }}
+{{- if lt (int64 $cow.baseLastUsedResolutionSeconds) 0 }}
+{{- fail "cowDbBranching.baseLastUsedResolutionSeconds must not be negative." }}
+{{- end }}
+{{- /* The TTL counts from the end of a claim's last try, and the provisioner waits up to
+       `--retry-interval-max` (30s) before the next. The floor is twice that, 60 seconds, the
+       same as the driver's own for `--pin-ttl`. */}}
+{{- if lt (int64 $cow.pinTtlSeconds) 60 }}
+{{- fail "cowDbBranching.pinTtlSeconds must be 60 or more: it counts from the end of a claim's last try, the provisioner waits up to 30 seconds before the next, and a shorter pin could lapse in between and let the base pulled for the claim be evicted before its clone is made." }}
+{{- end }}
+{{- if lt (int64 $cow.maxConcurrentPulls) 1 }}
+{{- fail "cowDbBranching.maxConcurrentPulls must be 1 or more: with none allowed, no node ever pulls a snapshot." }}
+{{- end }}
+{{- if lt (int64 $cow.pullConcurrency) 1 }}
+{{- fail "cowDbBranching.pullConcurrency must be 1 or more: a pull with no requests in flight never finishes." }}
+{{- end }}
+{{- /* Each request in flight holds up to about 8MiB: twice the 4MiB frame size the driver
+       enforces, a compressed frame in a buffer of its own length and its decoded copy, plus
+       the response chunk being read, a few KiB. A limit that is unset, or written other than
+       as a whole number with an optional suffix (`1.5Gi`, `1e9`), is not checked. */}}
+{{- $pullBytes := mul (int64 $cow.maxConcurrentPulls) (int64 $cow.pullConcurrency) 8388608 }}
+{{- $memoryLimit := include "mirrord-operator.quantityBytes" (($cow.limits | default dict).memory | default "") }}
+{{- if and $memoryLimit (gt $pullBytes (div (int64 $memoryLimit) 2)) }}
+{{- fail (printf "cowDbBranching.maxConcurrentPulls times pullConcurrency is %d requests in flight per node, each holding up to about 8MiB: more than half of cowDbBranching.limits.memory. Lower them, or raise the limit." (div $pullBytes 8388608)) }}
+{{- end }}
+{{- if and $cow.storage.device $cow.storage.loopFile }}
+{{- fail "cowDbBranching.storage.device and cowDbBranching.storage.loopFile are mutually exclusive" }}
+{{- end }}
+{{- if not (or $cow.storage.device $cow.storage.loopFile) }}
+{{- fail "cowDbBranching needs storage.device (or storage.loopFile on test clusters)" }}
+{{- end }}
+{{- $bucket := required "cowDbBranching.store.bucket is required" $cow.store.bucket }}
+{{- $kubelet := $cow.kubeletDir | trimSuffix "/" }}
+{{- $socketDir := printf "%s/plugins/%s" $kubelet $cow.driverName }}
+# The copy-on-write CSI driver: it keeps a thin pool on every node it runs on, pulls snapshot
+# builds into read-only bases there and hands branch databases thin clones of them. It runs
+# privileged, since it manages device-mapper devices and mounts volumes into pods.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: mirrord-cow-csi
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+  {{- with $cow.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+{{- if .Values.openshift }}
+---
+# The driver manages device-mapper devices and mounts into kubelet's directory, which only a
+# privileged pod with host paths may do.
+kind: SecurityContextConstraints
+apiVersion: security.openshift.io/v1
+metadata:
+  name: scc-mirrord-cow-csi
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+allowPrivilegedContainer: true
+allowPrivilegeEscalation: true
+allowHostDirVolumePlugin: true
+allowHostPID: false
+allowHostNetwork: false
+allowHostPorts: false
+allowHostIPC: false
+allowedCapabilities: ["*"]
+readOnlyRootFilesystem: false
+runAsUser:
+  type: RunAsAny
+seLinuxContext:
+  type: RunAsAny
+fsGroup:
+  type: RunAsAny
+supplementalGroups:
+  type: RunAsAny
+seccompProfiles: ["*"]
+volumes: ["*"]
+users:
+- system:serviceaccount:{{ .Values.namespace }}:mirrord-cow-csi
+{{- end }}
+{{- with $cow.buildNetworkPolicy }}
+{{- if .enabled }}
+---
+# Snapshot builds connect to the source from the operator's namespace: this keeps them to DNS,
+# the bucket, and the sources the admin lists.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mirrord-snapshot-builds
+  namespace: {{ $.Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" $ | nindent 4 }}
+spec:
+  podSelector:
+    matchExpressions:
+      - key: dbs.mirrord.metalbear.co/snapshot-build
+        operator: Exists
+  policyTypes:
+    - Ingress
+    - Egress
+  egress:
+    {{- if .dns }}
+    # NetworkPolicies match the DNS pod's own port: 53 on most clusters, 5353 on OpenShift.
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+        - port: 5353
+          protocol: UDP
+        - port: 5353
+          protocol: TCP
+    {{- end }}
+    {{- with .store }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- with .sources }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+{{- end }}
+{{- end }}
+---
+apiVersion: storage.k8s.io/v1
+kind: CSIDriver
+metadata:
+  name: {{ $cow.driverName }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+spec:
+  # Volumes are node-local, so kubelet mounts them without an attach step.
+  attachRequired: false
+  podInfoOnMount: false
+  # Publishes CSIStorageCapacity objects so the scheduler skips nodes without room.
+  storageCapacity: true
+  # A recursive chown or chmod would rewrite an inode in every file of every clone and undo
+  # the copy-on-write sharing, so the snapshot carries its owners already.
+  fsGroupPolicy: None
+  volumeLifecycleModes:
+    - Persistent
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: mirrord-cow-csi
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+rules:
+  # external-provisioner v6.4.0, distributed mode with capacity tracking.
+  - apiGroups: [""]
+    resources: ["persistentvolumes"]
+    verbs: ["get", "list", "watch", "create", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["get", "list", "watch", "update"]
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["storageclasses", "csinodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["", "events.k8s.io"]
+    resources: ["events"]
+    verbs: ["list", "watch", "create", "update", "patch"]
+  # The driver: which build a claim's snapshot has, which claims may clone it, and every
+  # snapshot's build for the capacity of its StorageClass.
+  - apiGroups: ["dbs.mirrord.metalbear.co"]
+    resources: ["branchdatabasesnapshots"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: mirrord-cow-csi
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: mirrord-cow-csi
+    namespace: {{ .Values.namespace }}
+roleRef:
+  kind: ClusterRole
+  name: mirrord-cow-csi
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: mirrord-cow-csi
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+rules:
+  # Capacity objects per node, owned by the DaemonSet through the provisioner's own Pod.
+  - apiGroups: ["storage.k8s.io"]
+    resources: ["csistoragecapacities"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["daemonsets"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: mirrord-cow-csi
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+subjects:
+  - kind: ServiceAccount
+    name: mirrord-cow-csi
+    namespace: {{ .Values.namespace }}
+roleRef:
+  kind: Role
+  name: mirrord-cow-csi
+  apiGroup: rbac.authorization.k8s.io
+---
+# Admits the driver's `system-node-critical` pods: GKE, and clusters that copy its admission
+# setup, refuse critical priority classes in a namespace without a quota scoped to them. The
+# quota limits nothing else.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: mirrord-cow-csi-critical-pods
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: "1000000"
+  scopeSelector:
+    matchExpressions:
+      - operator: In
+        scopeName: PriorityClass
+        values:
+          - system-node-critical
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: mirrord-cow-csi
+  namespace: {{ .Values.namespace }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      app: mirrord-cow-csi
+  template:
+    metadata:
+      labels:
+        app: mirrord-cow-csi
+        {{- include "mirrord-operator.labels" . | nindent 8 }}
+      annotations:
+        kubectl.kubernetes.io/default-container: driver
+    spec:
+      serviceAccountName: mirrord-cow-csi
+      priorityClassName: system-node-critical
+      # Unmounting volumes and deactivating the pool can take a while under load.
+      terminationGracePeriodSeconds: 60
+      {{- with $cow.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $cow.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.operator.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: driver
+          image: {{ include "mirrord-operator.cowImage" . }}
+          imagePullPolicy: {{ default "IfNotPresent" .Values.operator.imagePullPolicy }}
+          args:
+            - driver
+            - --endpoint=unix:///csi/csi.sock
+            - --driver-name={{ $cow.driverName }}
+            - --vg={{ $cow.storage.vg }}
+            {{- with $cow.storage.device }}
+            - --device={{ . }}
+            {{- end }}
+            {{- with $cow.storage.loopFile }}
+            - --loop-file={{ . }}
+            - --loop-size={{ include "mirrord-operator.quantity" $cow.storage.loopSize }}
+            {{- end }}
+            - --pool-size={{ include "mirrord-operator.quantity" $cow.storage.poolSize }}
+            - --chunk-size={{ include "mirrord-operator.quantity" $cow.storage.chunkSize }}
+            - --bucket={{ $bucket }}
+            {{- with $cow.store.endpoint }}
+            - --store-endpoint={{ . }}
+            {{- end }}
+            {{- with $cow.store.region }}
+            - --store-region={{ . }}
+            {{- end }}
+            - --base-retention={{ $cow.baseRetentionSeconds | int64 }}s
+            - --base-retention-interval={{ $cow.baseRetentionIntervalSeconds | int64 }}s
+            - --base-last-used-resolution={{ $cow.baseLastUsedResolutionSeconds | int64 }}s
+            - --pin-ttl={{ $cow.pinTtlSeconds | int64 }}s
+            - --max-concurrent-pulls={{ $cow.maxConcurrentPulls | int64 }}
+            - --pull-concurrency={{ $cow.pullConcurrency | int64 }}
+            - --booking-ratio={{ $cow.booking.ratio }}
+            - --booking-overhead={{ include "mirrord-operator.quantity" $cow.booking.overhead }}
+            - --sweep-dry-run={{ $cow.sweepDryRun }}
+            - --health-addr=0.0.0.0:9809
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            {{- with $cow.store.driverEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: health
+              containerPort: 9809
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9809
+            periodSeconds: 5
+            timeoutSeconds: 5
+          # Liveness goes through the livenessprobe sidecar, which calls the CSI Probe RPC.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 9808
+            periodSeconds: 10
+            # Longer than the sidecar's own --probe-timeout, so its answer is what counts.
+            timeoutSeconds: 15
+            failureThreshold: 60
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9808
+            periodSeconds: 10
+            timeoutSeconds: 15
+            failureThreshold: 5
+          securityContext:
+            privileged: true
+            runAsUser: 0
+          {{- include "mirrord-operator.resources" (dict "requests" $cow.requests "limits" $cow.limits) | nindent 10 }}
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+            # kubelet's directory at the same path as on the host, Bidirectional so the mounts
+            # the driver makes under pods/<uid>/volumes reach the host and the pod.
+            - name: kubelet-dir
+              mountPath: {{ $kubelet }}
+              mountPropagation: Bidirectional
+            - name: dev
+              mountPath: /dev
+            - name: lvm-lock
+              mountPath: /run/lock/lvm
+            - name: sys
+              mountPath: /sys
+            - name: lib-modules
+              mountPath: /lib/modules
+              readOnly: true
+            {{- if $cow.storage.loopFile }}
+            - name: host-dir
+              mountPath: {{ $cow.hostDir }}
+            {{- end }}
+        - name: csi-provisioner
+          image: {{ $cow.sidecars.provisioner }}
+          args:
+            - --csi-address=/csi/csi.sock
+            # One provisioner per node, each acting only for claims scheduled to its node.
+            - --node-deployment=true
+            - --node-deployment-immediate-binding=false
+            - --strict-topology=true
+            - --immediate-topology=false
+            - --enable-capacity
+            - --capacity-ownerref-level=1
+            - --capacity-poll-interval=30s
+            # Passes the claim's name and namespace to CreateVolume, which the driver checks
+            # against the snapshot's list of claims.
+            - --extra-create-metadata
+            # CreateVolume answers ABORTED while a base is pulled; retry often enough that a
+            # branch starts soon after its pull ends.
+            - --retry-interval-max=30s
+            # CreateVolume waits for the volume group's lock behind other volumes' changes; the
+            # default 10s would turn a busy node's queue into DeadlineExceeded refusals.
+            - --timeout=120s
+            - --snapshot-orphan-sweep-interval=0
+          env:
+            - name: NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+        - name: node-driver-registrar
+          image: {{ $cow.sidecars.nodeDriverRegistrar }}
+          args:
+            - --csi-address=/csi/csi.sock
+            - --kubelet-registration-path={{ $socketDir }}/csi.sock
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+            - name: registration-dir
+              mountPath: /registration
+        - name: liveness-probe
+          image: {{ $cow.sidecars.livenessProbe }}
+          args:
+            - --csi-address=/csi/csi.sock
+            - --health-port=9808
+            - --probe-timeout=10s
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - name: socket-dir
+              mountPath: /csi
+      volumes:
+        - name: socket-dir
+          hostPath:
+            path: {{ $socketDir }}
+            type: DirectoryOrCreate
+        - name: registration-dir
+          hostPath:
+            path: {{ $kubelet }}/plugins_registry
+            type: DirectoryOrCreate
+        - name: kubelet-dir
+          hostPath:
+            path: {{ $kubelet }}
+            type: Directory
+        # The device-mapper nodes LVM creates must appear on the host too.
+        - name: dev
+          hostPath:
+            path: /dev
+            type: Directory
+        - name: lvm-lock
+          hostPath:
+            path: /run/lock/lvm
+            type: DirectoryOrCreate
+        - name: sys
+          hostPath:
+            path: /sys
+            type: Directory
+        # For loading dm_thin_pool.
+        - name: lib-modules
+          hostPath:
+            path: /lib/modules
+            type: Directory
+        {{- if $cow.storage.loopFile }}
+        # Holds the pool's loop file on test clusters.
+        - name: host-dir
+          hostPath:
+            path: {{ $cow.hostDir }}
+            type: DirectoryOrCreate
+        {{- end }}
+{{- end }}
