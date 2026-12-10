@@ -264,6 +264,16 @@ rules:
   - previews/wake
   verbs:
   - get
+# `previews/sync` is the member operator's aggregated v1alpha1 WebSocket endpoint behind
+# `mirrord preview sync`. A primary relays the developer's sync to the cluster that runs the
+# preview's pods through this endpoint, with the same GET-based upgrade as `previews/wake`.
+# Without it the member answers 403 and the developer can't sync code through the primary.
+- apiGroups:
+  - operator.metalbear.co
+  resources:
+  - previews/sync
+  verbs:
+  - get
 # `branchtunnels` is the member operator's aggregated v1alpha1 WebSocket endpoint the
 # primary's envoy dials to carry preview branch-DB traffic. The WS upgrade is a GET on the
 # collection path, which the apiserver authorizes as `list`; `get` covers named paths.
@@ -363,6 +373,16 @@ rules:
   - create
   - get
   - patch
+# Before the primary creates a branch for a developer logged in through SSO, it reads the
+# target's pod template here, on the cluster that builds the branch. Deployments, StatefulSets,
+# ReplicaSets, Rollouts and pods are granted above; a Job or CronJob target needs these.
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
 {{- end }}
 {{- if .Values.operator.sqsSplitting }}
 # SQS session management for copy target + SQS splitting.

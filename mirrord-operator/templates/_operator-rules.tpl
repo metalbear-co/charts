@@ -892,11 +892,12 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
 {{- end }}
 {{- end }}
 {{- if .Values.operator.multiCluster.enabled }}
-{{- if and (not .Values.operator.multiCluster.managementOnly) (or .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching) }}
+{{- if and (not .Values.operator.multiCluster.managementOnly) (or .Values.operator.previewEnv .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching) }}
 # When the primary is itself the default (workload) cluster, its envoy serves branch
-# tunnels by port-forwarding to branch DB pods with the operator's OWN ServiceAccount
-# (ConfigFileClusterProvider::get_cluster_client's local path) - the member-side
-# mirrord-operator-envoy-remote grant never applies here. Branch pod names are
+# tunnels by port-forwarding to branch DB pods, and the synced code of previews by
+# port-forwarding to the preview pod's sync sidecar, with the operator's OWN
+# ServiceAccount (ConfigFileClusterProvider::get_cluster_client's local path) - the
+# member-side mirrord-operator-envoy-remote grant never applies here. Pod names are
 # generated, so the grant cannot be pinned with resourceNames. kube-rs port-forwards
 # over WebSocket, which the apiserver authorizes as `get`; `create` covers SPDY.
 - apiGroups:

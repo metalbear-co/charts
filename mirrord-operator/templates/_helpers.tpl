@@ -351,6 +351,20 @@ per-target roles (map-form roleNamespaces) get it too. */}}
   # The CLI merges a session's migrations into `spec.migrations` on the branch it
   # is about to use (fresh or reused), so branch migrations need `patch`.
   - patch
+# The same branches under the operator's API group, which a CLI logged in through SSO uses
+# because its URL reaches only that group. The operator forwards a request to the stored kind
+# above only when RBAC allows the verb in both groups, so a user needs both rules.
+- apiGroups:
+  - operator.metalbear.co
+  resources:
+  - branchdatabases
+  verbs:
+  - get
+  - list
+  - create
+  - watch
+  - delete
+  - patch
 - apiGroups:
   - operator.metalbear.co
   resources:

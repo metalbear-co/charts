@@ -125,6 +125,8 @@ operator:
   # extension-apiserver-authentication configmap. Disable this only for environments where
   # requests reach the operator without kube-apiserver/front-proxy client certificates, for
   # example local development, custom API routing, or debugging through traffic interception.
+  # With it off and no SSO, the operator's `branchdatabases` route answers every request with a
+  # 401, since nobody verified the caller its identity headers name.
   requireFrontProxyClientCert: true
 
   # Define additional environment variables for the operator. Note that variables which reference
@@ -229,6 +231,18 @@ operator:
   # through your own ClusterRoles, scoped with `resourceNames` (see `operator.sessionsManager`).
   # The agent ClusterRole is not affected.
   sessionsManagerUserRbac: true
+  # Has no effect unless `operator.sessionsManager` is on. A session against a serverless service
+  # that doesn't name a replica reaches every replica of the service that has a workload
+  # companion: requests reach the developer whichever replica the load balancer picks, and
+  # replicas that start during the session join it. An unfiltered steal therefore takes the
+  # traffic of every replica, for example of every task of an ECS service. Set to `false` to pair
+  # each session with a single replica instead. A session that names a replica gets that replica
+  # either way.
+  #
+  # A routed session ends with an error once it has had no connected replica for 60 seconds. To
+  # change that, set `OPERATOR_SESSIONS_MANAGER_NO_LIVE_AGENT_TIMEOUT_MILLIS` with
+  # `operator.extraEnv`.
+  sessionsManagerMultiReplicaRouting: true
   # Temporal queue splitting proxy settings.
   temporalProxy:
     # Port for the Temporal frontend proxy workers connect to via `TEMPORAL_ADDRESS`.
@@ -554,7 +568,8 @@ operator:
       # This caps CONNECTIONS, never previews or branches. Size it as
       #   concurrently running branching previews x their app's DB pool size
       # (an idle preview holds none - its pods, and so its connections, are gone). Excess
-      # opens are rejected and surface as DB connect failures the drivers retry.
+      # opens are rejected and surface as DB connect failures the drivers retry. The stream
+      # each running code sync replica holds to get its code doesn't count toward it.
       #
       # The default suits roughly 25-50 concurrently connected replicas per cluster with
       # typical pool sizes. Raising it trades more concurrent port-forwards on the default

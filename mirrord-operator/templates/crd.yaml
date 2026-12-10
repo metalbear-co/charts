@@ -6502,6 +6502,17 @@ spec:
                       Namespace the `MirrordPropertyList` was resolved from (the target's namespace,
                       or the operator's when the list was found there).
                     type: string
+                  sourceQueue:
+                    description: |-
+                      The queue that the split takes jobs from, on the record that a split saves for its main
+                      output queue when it starts. The split keeps the ID of every job it took and has not
+                      delivered yet in the list `<prefix>:<sourceQueue>:mirrord-forwarding`, and cleanup puts
+                      those jobs back to the source queue. Absent on session queues, on the record that a
+                      finished split saves for a main output queue it left behind, and on records written by
+                      older operators, where cleanup leaves that list alone. Older operators do not know the
+                      field and leave the list alone too.
+                    nullable: true
+                    type: string
                 required:
                 - name
                 - prefix
@@ -6714,6 +6725,17 @@ spec:
                           description: |-
                             Namespace the `MirrordPropertyList` was resolved from (the target's namespace,
                             or the operator's when the list was found there).
+                          type: string
+                        sourceQueue:
+                          description: |-
+                            The queue that the split takes jobs from, on the record that a split saves for its main
+                            output queue when it starts. The split keeps the ID of every job it took and has not
+                            delivered yet in the list `<prefix>:<sourceQueue>:mirrord-forwarding`, and cleanup puts
+                            those jobs back to the source queue. Absent on session queues, on the record that a
+                            finished split saves for a main output queue it left behind, and on records written by
+                            older operators, where cleanup leaves that list alone. Older operators do not know the
+                            field and leave the list alone too.
+                          nullable: true
                           type: string
                       required:
                       - name
@@ -8543,6 +8565,15 @@ spec:
                     required:
                     - state
                     type: object
+                  replicasDisabled:
+                    description: |-
+                      Why the preview's pods in the other workload clusters can't get the synced code from this
+                      pod, such as a target with `hostNetwork`, so the preview runs its pods on the Default
+                      cluster only. Written by the operator of the Default cluster's pod of a multi-cluster
+                      preview, and synced to the Primary with the rest of the status. `None` when nothing keeps
+                      them from it, which includes a status that an operator older than this field wrote.
+                    nullable: true
+                    type: string
                   sidecar:
                     description: |-
                       What the sync sidecar of a preview session is doing, as [`PreviewSyncStatus::sidecar`]

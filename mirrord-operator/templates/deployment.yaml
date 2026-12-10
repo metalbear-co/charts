@@ -320,6 +320,15 @@ spec:
         {{- if .Values.operator.sessionsManager }}
         - name: OPERATOR_SESSIONS_MANAGER_ENABLED
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.sessionsManager }}
+        {{- /* Left out only when the value is missing, as on a `helm upgrade --reuse-values` from
+             a chart that predates it: `checked-bool-ternary` would render that as "false" and opt
+             the install out, where the operator routes by default. Any value that is set goes
+             through it like every other bool, so one the operator can't parse stops it from
+             starting instead of leaving routing on. */}}
+        {{- if not (kindIs "invalid" .Values.operator.sessionsManagerMultiReplicaRouting) }}
+        - name: OPERATOR_SESSIONS_MANAGER_MULTI_REPLICA_ROUTING
+          value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.sessionsManagerMultiReplicaRouting }}
+        {{- end }}
         {{- end }}
         - name: OPERATOR_AGENT_CONFIG
           value: /mirrord-config/agent-config.yaml
