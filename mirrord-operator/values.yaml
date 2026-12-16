@@ -165,6 +165,20 @@ operator:
   gcpPubsubSplitting: false
   # Has to be set to `true` in order to use the Azure Service Bus queue splitting feature.
   azureServiceBusSplitting: false
+  azureServiceBus:
+    # A topic split publishes the messages it routes back onto the topic, marked with the
+    # `mirrord_route` application property. When `true`, the split narrows the rules of the other
+    # subscriptions on the topic to leave out marked messages while it runs, and puts the rules
+    # back when it ends, so those subscriptions keep getting each message once. A rule it cannot
+    # narrow is named in the session status. Set it to
+    # `false` to leave other subscriptions as they are; they then get the split's copies too.
+    filterOtherSubscriptions: true
+    # How often, in seconds, the operator reads again the rules of each subscription it narrowed.
+    # Service Bus gives no notice when a rule changes, so a subscription whose rules something
+    # writes back during a split (an app that sets up its rules when it starts, a Terraform run)
+    # gets the split's copies until the next read narrows them again. Each read is one request
+    # per narrowed subscription, more past 100 rules. Between 10 and 3600.
+    filterCheckIntervalSeconds: 60
   # Has to be set to `true` in order to use the Redis Pub/Sub queue splitting feature.
   redisPubsubSplitting: false
   # Has to be set to `true` in order to use the Temporal queue splitting feature.
@@ -323,7 +337,9 @@ operator:
   # existing K8s Secrets.
   dbBranchingLiteralCredentials: true
   # Enables the preview environments feature. Set to `false` to leave out the PreviewSession CRD,
-  # the operator permissions that preview environments need, and the admission policy below.
+  # the operator permissions that preview environments need, and the admission policy below. With
+  # it on, the chart also installs the `mirrord-operator-pod-mutator` MutatingWebhookConfiguration,
+  # where the operator registers the webhook that records who created each PreviewSession.
   previewEnv: true
   # With `previewEnv` on Kubernetes 1.30 or newer, installs the cluster-scoped
   # `mirrord-operator-preview-copies` ValidatingAdmissionPolicy and its binding. They refuse a
@@ -1699,7 +1715,7 @@ agent:
     # Whether to create a PriorityClass for agent pods.
     create: true
     # PriorityClass name to create/use for agent pods.
-    # When empty and create=true, defaults to "mirrord-agent-pod".
+    # When empty and create=true, the name is `mirrord-agent-pod`.
     # When empty and create=false, no priority class is set on the agent.
     name: mirrord-agent-pod
     # Integer priority value assigned to the class.

@@ -1,7 +1,8 @@
-{{- if include "mirrord-operator.queueSplittingEnabled" . }}
+{{- if include "mirrord-operator.mutatingWebhooksEnabled" . }}
 {{- /* Holds the operator's mutating webhooks: one pod webhook per workload that queue splitting
-     patches, and one KEDA ScaledObject webhook per split that redirects the target's scaling
-     triggers. Installed only with queue splitting on, and without webhooks, so the operator
+     patches, one KEDA ScaledObject webhook per split that redirects the target's scaling
+     triggers, and with previews on, one webhook that records who created each PreviewSession.
+     Installed only with queue splitting or previews on, and without webhooks, so the operator
      never needs `create` or `delete` on webhook configurations: Kubernetes cannot restrict `create` to a
      name, and the ClusterRole grants only `get` and `patch` on this exact name. The operator
      fills in `webhooks` at runtime; the field is left out here so `helm upgrade` keeps the

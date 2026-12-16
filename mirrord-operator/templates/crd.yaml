@@ -6450,6 +6450,7 @@ spec:
                     - topic
                     - subscription
                     - unknown
+                    - narrowedSubscription
                     type: string
                   name:
                     description: |-
@@ -6462,6 +6463,41 @@ spec:
                       topic in the URL. Encoding the path here keeps the cleanup self-contained
                       without adding more fields to the CRD.
                     type: string
+                  narrowedRules:
+                    description: |-
+                      The rules of another subscription on a split topic, which a topic split narrows so that
+                      it leaves out the copies the split publishes back to the topic: each rule as found and the
+                      filter the split wrote in its place. Set only on a record of kind `narrowedSubscription`,
+                      whose cleanup puts back each found filter where the rule still holds the one the split
+                      wrote, and deletes nothing.
+                    items:
+                      description: >-
+                        A rule of another subscription on a split topic, as a topic split found it and
+                        narrowed it.
+                      properties:
+                        found:
+                          description: |-
+                            The rule's `RuleDescription` XML element as the Service Bus management API returned it
+                            before the split narrowed it, or as its owner wrote it again during the split. Its filter
+                            goes back in place of the narrowed one when the split ends.
+                          type: string
+                        name:
+                          description: The rule's name, such as `$Default`.
+                          type: string
+                        narrowed:
+                          description: |-
+                            The SQL filter that stands in the rule while the split runs: `(<found filter>) AND
+                            mirrord_route IS NULL` (`mirrord_route IS NULL` alone for a true filter, a correlation
+                            filter's equalities as the found filter), or the rule's filter as read when it was already
+                            narrowed (by another split of the topic, an earlier one, or by hand). `None` for a rule the
+                            split left as found, because it matches nothing or cannot be narrowed.
+                          nullable: true
+                          type: string
+                      required:
+                      - found
+                      - name
+                      type: object
+                    type: array
                   propertiesListName:
                     description: Name of the `MirrordPropertyList` with connection_string for cleanup.
                     type: string
@@ -6470,6 +6506,34 @@ spec:
                       Namespace the `MirrordPropertyList` was resolved from (the target's namespace,
                       or the operator's when the list was found there).
                     type: string
+                  savedRules:
+                    description: |-
+                      The rules the deployed app's subscription had before a topic split swapped them for the
+                      split's own rule. When that rule is still on the subscription, cleanup creates each of
+                      them again, overwriting a rule found under its name. Set only on the record of that rule
+                      (a `name` ending in `/rules/<rule>`). An empty list means the subscription had no rule, or
+                      was missing.
+
+                      `None` on a record without saved rules, such as one an older operator wrote: cleanup then
+                      puts back an accept-all `$Default` rule.
+                    items:
+                      description: A rule of a Service Bus subscription, as a split saves it to put it back later.
+                      properties:
+                        description:
+                          description: |-
+                            The rule's `RuleDescription` XML element as the Service Bus management API returned it:
+                            its filter (SQL, correlation, true or false) and its action, with their types. Sent back
+                            as it is to create the rule again.
+                          type: string
+                        name:
+                          description: The rule's name, such as `$Default`.
+                          type: string
+                      required:
+                      - description
+                      - name
+                      type: object
+                    nullable: true
+                    type: array
                 required:
                 - kind
                 - name
@@ -6674,6 +6738,7 @@ spec:
                           - topic
                           - subscription
                           - unknown
+                          - narrowedSubscription
                           type: string
                         name:
                           description: |-
@@ -6686,6 +6751,41 @@ spec:
                             topic in the URL. Encoding the path here keeps the cleanup self-contained
                             without adding more fields to the CRD.
                           type: string
+                        narrowedRules:
+                          description: |-
+                            The rules of another subscription on a split topic, which a topic split narrows so that
+                            it leaves out the copies the split publishes back to the topic: each rule as found and the
+                            filter the split wrote in its place. Set only on a record of kind `narrowedSubscription`,
+                            whose cleanup puts back each found filter where the rule still holds the one the split
+                            wrote, and deletes nothing.
+                          items:
+                            description: >-
+                              A rule of another subscription on a split topic, as a topic split found it and
+                              narrowed it.
+                            properties:
+                              found:
+                                description: |-
+                                  The rule's `RuleDescription` XML element as the Service Bus management API returned it
+                                  before the split narrowed it, or as its owner wrote it again during the split. Its filter
+                                  goes back in place of the narrowed one when the split ends.
+                                type: string
+                              name:
+                                description: The rule's name, such as `$Default`.
+                                type: string
+                              narrowed:
+                                description: |-
+                                  The SQL filter that stands in the rule while the split runs: `(<found filter>) AND
+                                  mirrord_route IS NULL` (`mirrord_route IS NULL` alone for a true filter, a correlation
+                                  filter's equalities as the found filter), or the rule's filter as read when it was already
+                                  narrowed (by another split of the topic, an earlier one, or by hand). `None` for a rule the
+                                  split left as found, because it matches nothing or cannot be narrowed.
+                                nullable: true
+                                type: string
+                            required:
+                            - found
+                            - name
+                            type: object
+                          type: array
                         propertiesListName:
                           description: Name of the `MirrordPropertyList` with connection_string for cleanup.
                           type: string
@@ -6694,6 +6794,34 @@ spec:
                             Namespace the `MirrordPropertyList` was resolved from (the target's namespace,
                             or the operator's when the list was found there).
                           type: string
+                        savedRules:
+                          description: |-
+                            The rules the deployed app's subscription had before a topic split swapped them for the
+                            split's own rule. When that rule is still on the subscription, cleanup creates each of
+                            them again, overwriting a rule found under its name. Set only on the record of that rule
+                            (a `name` ending in `/rules/<rule>`). An empty list means the subscription had no rule, or
+                            was missing.
+
+                            `None` on a record without saved rules, such as one an older operator wrote: cleanup then
+                            puts back an accept-all `$Default` rule.
+                          items:
+                            description: A rule of a Service Bus subscription, as a split saves it to put it back later.
+                            properties:
+                              description:
+                                description: |-
+                                  The rule's `RuleDescription` XML element as the Service Bus management API returned it:
+                                  its filter (SQL, correlation, true or false) and its action, with their types. Sent back
+                                  as it is to create the rule again.
+                                type: string
+                              name:
+                                description: The rule's name, such as `$Default`.
+                                type: string
+                            required:
+                            - description
+                            - name
+                            type: object
+                          nullable: true
+                          type: array
                       required:
                       - kind
                       - name
@@ -7595,13 +7723,16 @@ spec:
                 type: object
               owner:
                 description: |-
-                  Who created the session, written by the operator's `previewsessions` route
-                  (`operator.metalbear.co/v1alpha1`) from the request's identity, never from the body.
+                  Who created the session, written from the request's identity: by the operator's
+                  `previewsessions` route (`operator.metalbear.co/v1alpha1`), and for a session created
+                  straight through the Kubernetes API, as older CLIs do, by the operator's admission webhook.
+                  The webhook replaces the owner a request names, unless the caller may `create`
+                  `mirrordclustersessions` cluster-wide (the operator, a multi-cluster primary or a cluster
+                  admin): such a caller keeps the owner it names, on create and on update.
 
-                  When the creator logged in through SSO, the operator checks the ConfigMaps and Secrets
-                  the preview's pods use against this user's RBAC. Only this user may post the session's
-                  secret mounts. Not set on sessions created straight through the Kubernetes API, as
-                  older CLIs do.
+                  The operator checks the target and the ConfigMaps and Secrets the preview's pods use
+                  against this user's RBAC, and refuses a session without one. Only this user may post the
+                  session's secret mounts.
                 nullable: true
                 properties:
                   authMethod:
@@ -7613,6 +7744,16 @@ spec:
                     - sso
                     nullable: true
                     type: string
+                  extra:
+                    additionalProperties:
+                      items:
+                        type: string
+                      type: array
+                    description: |-
+                      The extra attributes the API server authenticated the creator with, such as the scopes of
+                      a scoped token. Access reviews about the creator carry them, so an authorizer that reads
+                      them answers as it would for the creator's own requests.
+                    type: object
                   groups:
                     description: The creator's Kubernetes groups, which RBAC bindings can name too.
                     items:
@@ -12752,6 +12893,13 @@ spec:
                       - steal
                       - mirror
                       type: string
+                    noFilter:
+                      description: |-
+                        The session listed the queue without a filter of its own, and the split config gives it
+                        no `keyJqFilter` either, so the session receives nothing from it. Kept so the queue split
+                        view can tell the session's client, which warns about the queue. An explicit empty
+                        `message_filter` map is a filter of the session's own and never sets it.
+                      type: boolean
                     protobufDecoding:
                       description: |-
                         Protobuf decoding of the message payload before `jq_filter` runs. Only meaningful for

@@ -89,8 +89,8 @@ These resources are owned by the Helm release and are removed when the release i
 ### Running the operator on the host network
 
 The Kubernetes API server calls the operator through the `v1.operator.metalbear.co` and
-`v1alpha1.operator.metalbear.co` `APIService` objects and, with queue splitting, through a mutating
-webhook. Those calls fail when the control plane cannot reach the IP addresses of pods. This
+`v1alpha1.operator.metalbear.co` `APIService` objects and, with queue splitting or preview
+environments, through a mutating webhook. Those calls fail when the control plane cannot reach the IP addresses of pods. This
 happens on EKS with an overlay CNI such as Calico: the managed control plane only reaches
 addresses that the VPC routes, and the VPC does not route the overlay pod network. The
 `APIService` then reports `FailedDiscoveryCheck`, for example:

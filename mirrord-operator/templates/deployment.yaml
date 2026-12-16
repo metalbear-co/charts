@@ -161,6 +161,10 @@ spec:
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.gcpPubsubSplitting }}
         - name: OPERATOR_AZURE_SERVICE_BUS_SPLITTING
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.azureServiceBusSplitting }}
+        - name: OPERATOR_AZURE_SERVICE_BUS_FILTER_OTHER_SUBSCRIPTIONS
+          value: {{ include "mirrord-operator.checked-bool-ternary" (dig "filterOtherSubscriptions" true (.Values.operator.azureServiceBus | default dict)) }}
+        - name: OPERATOR_AZURE_SERVICE_BUS_FILTER_CHECK_INTERVAL_SECS
+          value: {{ dig "filterCheckIntervalSeconds" 60 (.Values.operator.azureServiceBus | default dict) | int64 | toString | quote }}
         - name: OPERATOR_REDIS_PUBSUB_SPLITTING
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.redisPubsubSplitting }}
         - name: OPERATOR_TEMPORAL_SPLITTING

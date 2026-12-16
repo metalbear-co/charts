@@ -385,13 +385,27 @@ per-target roles (map-form roleNamespaces) get it too. */}}
 {{/*
 Renders "true" when any queue splitting broker is enabled, and nothing otherwise, so it works
 directly in `if`. Queue splitting is the only feature that changes the target's pods, so this
-decides whether the operator registers mutating webhooks and gets the verbs to manage them.
+decides whether the operator registers pod mutating webhooks (see `mutatingWebhooksEnabled` for
+the webhook configuration and the verbs to manage it).
 `list` and `delete` stay either way: an older image still calls them from `do_initial_cleanup`
 on startup, and a 403 there wedges the process. The operator derives the same answer from its
 `OPERATOR_*_SPLITTING` env vars (`any_queue_splitting_enabled`); keep the two lists in sync.
 */}}
 {{- define "mirrord-operator.queueSplittingEnabled" -}}
 {{- if or .Values.operator.sqsSplitting .Values.operator.kafkaSplitting .Values.operator.rmqSplitting .Values.operator.gcpPubsubSplitting .Values.operator.azureServiceBusSplitting .Values.operator.temporalSplitting .Values.operator.bullmqSplitting .Values.operator.natsSplitting .Values.operator.natsPubsubSplitting .Values.operator.redisPubsubSplitting -}}
+true
+{{- end -}}
+{{- end }}
+
+{{/*
+Renders "true" when the operator registers mutating webhooks, and nothing otherwise, so it works
+directly in `if`: queue splitting registers one per workload it patches, and previews register one
+that records who created each `PreviewSession` (`preview_owner_webhook` in `operator-controller`).
+This decides whether the chart installs the shared MutatingWebhookConfiguration and lets the
+operator `get` and `patch` it.
+*/}}
+{{- define "mirrord-operator.mutatingWebhooksEnabled" -}}
+{{- if or (include "mirrord-operator.queueSplittingEnabled" .) .Values.operator.previewEnv -}}
 true
 {{- end -}}
 {{- end }}

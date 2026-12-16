@@ -114,9 +114,10 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   verbs:
     - list
     - delete
-{{- if include "mirrord-operator.queueSplittingEnabled" . }}
+{{- if include "mirrord-operator.mutatingWebhooksEnabled" . }}
 # For registering the pod mutating webhooks queue splitting uses to change env vars, ConfigMap
-# volumes and files in the target's pods. Scoped to the one configuration the chart installs
+# volumes and files in the target's pods, and the webhook that records who created each
+# PreviewSession. Scoped to the one configuration the chart installs
 # (mutating-webhook-configuration.yaml): this image only edits its `webhooks` list.
 - apiGroups:
     - admissionregistration.k8s.io

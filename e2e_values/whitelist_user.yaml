@@ -4,10 +4,10 @@
 # objects here, rendered through the chart's extraObjects hook, leaves a single
 # source of truth next to the chart RBAC they bind to.
 #
-# Applied by scripts/e2e_whitelist_user.sh, which also issues the identity's
-# client certificate and kubeconfig; CI exports that as MIRRORD_KUBECONFIG so the
-# mirrord CLI and the tests' user-side clients act as this identity while setup
-# and asserts keep the admin KUBECONFIG. An operator feature shipped without its
+# Applied by the e2e suites' setup, tests/scripts/setup.py, which also issues the
+# identity's client certificate and kubeconfig, and gives the tests that as
+# MIRRORD_KUBECONFIG, so the mirrord CLI and the tests' user-side clients act as
+# this identity while setup and asserts keep the admin KUBECONFIG. An operator feature shipped without its
 # customer RBAC rule then fails e2e instead of failing at a customer.
 #
 # A user rather than a ServiceAccount, deliberately: the operator reads a
@@ -65,3 +65,16 @@ extraObjects:
       - kind: User
         name: mirrord-e2e-user
         apiGroup: rbac.authorization.k8s.io
+  # `get` on ConfigMaps and Secrets, which the operator asks of a preview's creator for every
+  # one the target uses. Bound to the whitelist identity only in the namespace of a test that
+  # needs it (`ConfigReads` in tests/src/operator/role_bound_user.rs), so a feature that needs a
+  # read the chart does not grant still fails elsewhere. Kept out of mirrord-e2e-target-reader,
+  # which the SSO preview tests bind to users who must not read a Secret.
+  - apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: mirrord-e2e-config-reader
+    rules:
+      - apiGroups: [""]
+        resources: [configmaps, secrets]
+        verbs: [get]

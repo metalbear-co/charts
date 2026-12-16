@@ -23,3 +23,5 @@
 .vscode/
 # Markdown
 archived-CHANGELOG.md
+# Bazel
+BUILD.bazel
