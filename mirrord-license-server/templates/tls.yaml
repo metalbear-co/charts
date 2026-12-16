@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: {{ .Values.tls.secret }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-license-server.namespace" $ }}
   {{- if .Values.server.annotations }}
   annotations:
     {{- include "mirrord-license-server.annotations" . | nindent 4 }}
@@ -18,7 +18,7 @@ apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
   name: {{ .Values.tls.certManager.certificate }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-license-server.namespace" $ }}
   {{- if .Values.server.annotations }}
   annotations:
     {{- include "mirrord-license-server.annotations" . | nindent 4 }}
@@ -31,7 +31,7 @@ spec:
     name: {{ .Values.tls.certManager.issuer }}
     kind: Issuer
   dnsNames:
-    - "{{ .Values.service.name }}.{{ .Values.namespace }}.svc"
-    - "{{ .Values.service.name }}.{{ .Values.namespace }}"
+    - "{{ .Values.service.name }}.{{ include "mirrord-license-server.namespace" $ }}.svc"
+    - "{{ .Values.service.name }}.{{ include "mirrord-license-server.namespace" $ }}"
     - "{{ .Values.service.name }}"
 {{- end }}

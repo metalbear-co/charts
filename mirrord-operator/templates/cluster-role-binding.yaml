@@ -16,4 +16,4 @@ subjects:
 - apiGroup: ''
   kind: ServiceAccount
   name: {{ .Values.sa.name }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}

@@ -8,7 +8,7 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: mirrord-operator-sso
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}
   {{- $annotations := merge (dict) .Values.sso.ingress.annotations .Values.operator.annotations }}
   {{- with $annotations }}
   annotations:

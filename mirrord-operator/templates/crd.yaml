@@ -6068,6 +6068,18 @@ spec:
                                 should see (the session output, or the shared fallback for queues the
                                 session does not override).
                               type: object
+                            selectorOutputs:
+                              additionalProperties:
+                                additionalProperties:
+                                  type: string
+                                type: object
+                              description: |-
+                                The outputs of each selector that reads a name other selectors of this
+                                file map to a different output, used for that selector in place of
+                                [`Self::outputs`]. Several queues can read one Kafka topic from the same
+                                file, each at its own selector and each from a fallback of its own.
+                                Empty when every selector of the file agrees with `outputs`.
+                              type: object
                             selectors:
                               description: |-
                                 `valueSelector` expressions bound to this file, from the split config.
@@ -13043,6 +13055,18 @@ spec:
                                     should see (the session output, or the shared fallback for queues the
                                     session does not override).
                                   type: object
+                                selectorOutputs:
+                                  additionalProperties:
+                                    additionalProperties:
+                                      type: string
+                                    type: object
+                                  description: |-
+                                    The outputs of each selector that reads a name other selectors of this
+                                    file map to a different output, used for that selector in place of
+                                    [`Self::outputs`]. Several queues can read one Kafka topic from the same
+                                    file, each at its own selector and each from a fallback of its own.
+                                    Empty when every selector of the file agrees with `outputs`.
+                                  type: object
                                 selectors:
                                   description: |-
                                     `valueSelector` expressions bound to this file, from the split config.
@@ -13270,6 +13294,18 @@ spec:
                                 should see (the session output, or the shared fallback for queues the
                                 session does not override).
                               type: object
+                            selectorOutputs:
+                              additionalProperties:
+                                additionalProperties:
+                                  type: string
+                                type: object
+                              description: |-
+                                The outputs of each selector that reads a name other selectors of this
+                                file map to a different output, used for that selector in place of
+                                [`Self::outputs`]. Several queues can read one Kafka topic from the same
+                                file, each at its own selector and each from a fallback of its own.
+                                Empty when every selector of the file agrees with `outputs`.
+                              type: object
                             selectors:
                               description: |-
                                 `valueSelector` expressions bound to this file, from the split config.
@@ -13413,6 +13449,18 @@ spec:
                                 Maps each original name read from this file to the name this session
                                 should see (the session output, or the shared fallback for queues the
                                 session does not override).
+                              type: object
+                            selectorOutputs:
+                              additionalProperties:
+                                additionalProperties:
+                                  type: string
+                                type: object
+                              description: |-
+                                The outputs of each selector that reads a name other selectors of this
+                                file map to a different output, used for that selector in place of
+                                [`Self::outputs`]. Several queues can read one Kafka topic from the same
+                                file, each at its own selector and each from a fallback of its own.
+                                Empty when every selector of the file agrees with `outputs`.
                               type: object
                             selectors:
                               description: |-

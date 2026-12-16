@@ -2,7 +2,12 @@
   {{- fail "unable to set more than 1 replica when using sqlite, please switch to postgres database for multiple replicas" }}
 {{- end }}
 {{- $pemGsmRef := coalesce .Values.license.pemGsmRef .Values.license.gsmRef }}
+{{- /* The image from AWS Marketplace takes its license from AWS License Manager, not a file. */}}
+{{- $licenseFromSecret := not (or $pemGsmRef .Values.license.awsMarketplace) }}
 {{- $tlsEnabled := or (not (empty (index .Values.tls.data "tls.key"))) .Values.tls.certManager.enabled }}
+{{- if and .Values.license.awsMarketplace (or $pemGsmRef .Values.license.file.data) }}
+  {{- fail "license.awsMarketplace takes the license from AWS License Manager, so license.file.data, license.pemGsmRef and license.gsmRef cannot be set with it." }}
+{{- end }}
 {{- if and .Values.license.pemGsmRef .Values.license.gsmRef }}
   {{- fail "license.pemGsmRef conflicts with a legacy PEM GSM value; only one can be set." }}
 {{- end }}
@@ -50,7 +55,7 @@ metadata:
     app.kubernetes.io/component: license-server
     {{- include "mirrord-license-server.labels" . | nindent 4 }}
   name: mirrord-license-server
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-license-server.namespace" $ }}
 spec:
   selector:
     matchLabels:
@@ -247,12 +252,12 @@ spec:
         - name: {{ $key }}
           value: {{ $val | quote }}
         {{- end }}
-        {{- if $pemGsmRef }}
-        - name: OPERATOR_LICENSE_GSM_REF
-          value: {{ $pemGsmRef | quote }}
-        {{- else }}
+        {{- if $licenseFromSecret }}
         - name: LICENSE_PATH
           value: /license/license.pem
+        {{- else if not .Values.license.awsMarketplace }}
+        - name: OPERATOR_LICENSE_GSM_REF
+          value: {{ $pemGsmRef | quote }}
         {{- end }}
         {{- if .Values.license.key  }}
         - name: LICENSE_KEY
@@ -307,7 +312,7 @@ spec:
         - mountPath: /tls
           name: tls-volume
         {{- end }}
-        {{- if not $pemGsmRef }}
+        {{- if $licenseFromSecret }}
         # Only when we have the license in a k8s secret.
         - mountPath: /license
           name: license-volume
@@ -321,6 +326,9 @@ spec:
           name: tmp
 
       {{- if and .Values.saml.enabled .Values.dashboard.enabled }}
+      {{- if not .Values.saml.proxy.image }}
+      {{- fail "saml.proxy.image must be set when saml.enabled is true." }}
+      {{- end }}
       # SAML proxy container
       - name: saml-proxy
         image: {{ .Values.saml.proxy.image }}:{{ .Values.saml.proxy.tag }}
@@ -361,6 +369,9 @@ spec:
       {{- end }}
 
       {{- if .Values.database.cloudSqlProxy.enabled }}
+      {{- if not .Values.database.cloudSqlProxy.image }}
+      {{- fail "database.cloudSqlProxy.image must be set when database.cloudSqlProxy.enabled is true." }}
+      {{- end }}
       # Cloud SQL Auth Proxy sidecar, see `database.cloudSqlProxy` in values.yaml.
       - name: cloud-sql-proxy
         image: {{ .Values.database.cloudSqlProxy.image }}
@@ -392,7 +403,7 @@ spec:
         secret:
           secretName: {{ .Values.tls.secret }}
       {{- end }}
-      {{- if not $pemGsmRef }}
+      {{- if $licenseFromSecret }}
       # Only when we have the license in a k8s secret.
       - name: license-volume
         secret:

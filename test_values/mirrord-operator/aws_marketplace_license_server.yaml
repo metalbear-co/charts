@@ -1,0 +1,4 @@
+license:
+  awsMarketplace: true
+  licenseServer: http://mirrord-operator-license-server.mirrord.svc
+  keyRef: mirrord-operator-license-key

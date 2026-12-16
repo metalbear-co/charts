@@ -3,7 +3,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: mirrord-license-server-pvc
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-license-server.namespace" $ }}
   annotations:
     helm.sh/resource-policy: keep
     {{- if .Values.server.annotations }}

@@ -20,7 +20,7 @@ metadata:
     app.kubernetes.io/component: operator
     {{- include "mirrord-operator.labels" . | nindent 4 }}
   name: mirrord-operator
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}
 spec:
   selector:
     matchLabels:
@@ -271,7 +271,7 @@ spec:
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.topology }}
         {{- if and .Values.operator.shareIngress .Values.operator.shareIngress.shareDomain }}
         - name: OPERATOR_SHARE_INGRESS_SERVICE_URL
-          value: {{ .Values.operator.shareIngress.serviceUrl | default (printf "http://mirrord-share-ingress.%s.svc" .Values.namespace) | quote }}
+          value: {{ .Values.operator.shareIngress.serviceUrl | default (printf "http://mirrord-share-ingress.%s.svc" (include "mirrord-operator.namespace" $)) | quote }}
         - name: OPERATOR_SHARE_INGRESS_SHARE_DOMAIN
           value: {{ .Values.operator.shareIngress.shareDomain | quote }}
         {{- end }}
@@ -350,6 +350,12 @@ spec:
           value: /mirrord-config/preview-config.yaml
         - name: OPERATOR_MSSQL_BRANCH_CONFIG
           value: /mirrord-config/mssql-branch-config.yaml
+        {{- with (.Values.operator.mssqlBranchConfig).toolsImage }}
+        {{- if and $.Values.operator.mssqlBranching .registry }}
+        - name: MSSQL_TOOLS_REGISTRY
+          value: {{ .registry | quote }}
+        {{- end }}
+        {{- end }}
         - name: OPERATOR_REDIS_BRANCH_CONFIG
           value: /mirrord-config/redis-branch-config.yaml
         - name: OPERATOR_SPANNER_BRANCH_CONFIG
@@ -602,6 +608,9 @@ spec:
 
       # Kafka splitting sidecar
       {{- if and .Values.operator.kafkaSplitting .Values.operator.kafkaSplittingSidecar.enabled }}
+      {{- if not .Values.operator.kafkaSplittingSidecar.image }}
+      {{- fail "operator.kafkaSplittingSidecar.image must be set when operator.kafkaSplittingSidecar.enabled is true." }}
+      {{- end }}
       - name: kafka-sidecar
         env:
           - name: HTTP_PORT

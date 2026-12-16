@@ -2,6 +2,8 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
+## The namespace of the operator. Leave it empty to use the namespace of the release
+## (`helm install --namespace`).
 namespace: mirrord
 
 ## Whether we should create the namespace or not
@@ -1363,6 +1365,22 @@ operator:
   ##       cpu: "1"
   ##       memory: "1Gi"
 
+  # mssqlBranchConfig:
+  ## example
+  ##
+  ## # Repository of the image the branch pod's schema dump and setup containers run, which
+  ## # carries `sqlpackage` and `sqlcmd`. The tag is always the operator's version, because the
+  ## # operator and the image must come from the same release, so a mirror needs the tag of each
+  ## # operator version it runs. Defaults to `ghcr.io/metalbear-co/mssql-tools`; set it to pull
+  ## # that image from a mirror. The image from AWS Marketplace has no default and needs it.
+  ## toolsImage:
+  ##   registry: "registry.example.com/mssql-tools"
+  ## dbPod:
+  ##   image:
+  ##     registry: "mcr.microsoft.com/mssql/server"
+  ##   imagePullSecrets:
+  ##     - name: "mssql-registry-secret"
+
   # redisBranchConfig:
   ## example
   ##
@@ -1765,6 +1783,47 @@ license:
     #   license.pem:
   keyRef: ""
   pemRef: ""
+
+  ## Lets the chart render without a license source or a cloud API key, for the operator image
+  ## from AWS Marketplace. That image takes its license from the AWS subscription of the buyer
+  ## through AWS License Manager and keeps it in the Secret `mirrord-operator-aws-marketplace-license`
+  ## in the operator namespace, so the operator Role gets the permissions to create and update that
+  ## Secret. The Secret holds the private key of the license. Helm does not own it, so
+  ## `helm uninstall` leaves it in place and a reinstall keeps the key pair, unless the release also
+  ## created the namespace (`createNamespace`), whose deletion takes the Secret with it.
+  ##
+  ## This value only takes effect in the image from AWS Marketplace; other images ignore it and still
+  ## need a license source. A cloud API key is not used in this mode.
+  ##
+  ## The service account of the operator needs an IAM role (`sa.roleArn`) that allows the
+  ## License Manager actions `license-manager:CheckoutLicense`, `license-manager:CheckInLicense` and
+  ## `license-manager:GetLicense`. This holds with `license.licenseServer` set too: the operator
+  ## then checks the AWS subscription itself, and uses the license of the license server only while
+  ## the subscription is valid. Until the first check succeeds, the operator refuses sessions.
+  ##
+  ## The image from AWS Marketplace runs on Amazon EKS only, because it takes its AWS credentials
+  ## from the IAM role of its service account, through IAM roles for service accounts or EKS Pod
+  ## Identity.
+  ##
+  ## Without `license.licenseServer`, the operator ignores `license.key`, `license.keyRef` and
+  ## `license.keyGsmRef`, and logs a warning when one of them is set. It also counts no CI or
+  ## preview sessions, so the limit of concurrent machine sessions applies only with a license
+  ## server.
+  ##
+  ## With `license.licenseServer` set, the operator authenticates against the license server with
+  ## the license key from the Secret that `license.keyRef` names, so `license.keyRef` is required.
+  ## The Role then gets no Secret permissions.
+  ##
+  ## The image from AWS Marketplace ships no default images for database branches, migration
+  ## tools or Kafka branch brokers, so a branch fails until its images are configured:
+  ## `operator.<db>BranchConfig.dbPod.image.registry` (or a per-branch `image` in the mirrord
+  ## config, which MariaDB and CockroachDB branches run only as the database container),
+  ## `operator.<db>BranchConfig.dbPod.migrationImages.<tool>.registry` for migrations,
+  ## `operator.mssqlBranchConfig.toolsImage.registry` for MSSQL branches and
+  ## `operator.kafkaBranchConfig.brokerPod.image` for Kafka branches. A branch that selects a
+  ## profile needs the registry under `operator.<db>BranchConfig.profiles.<name>.dbPod.image.registry`
+  ## as well, because a profile does not inherit `image` from the default `dbPod`.
+  awsMarketplace: false
 
   # For air-gapped systems there is an option to use a license-server for enterprise licenses.
   # This must be an accessible endpoint from where the operator is installed

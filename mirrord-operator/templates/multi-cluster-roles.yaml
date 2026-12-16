@@ -458,7 +458,7 @@ subjects:
     {{- else }}
     name: {{ .Values.sa.name }}
     {{- end }}
-    namespace: {{ .Values.namespace }}
+    namespace: {{ include "mirrord-operator.namespace" $ }}
 {{- if and .Values.operator.multiClusterMember (not .Values.operator.multiCluster.enabled) }}
 ---
 # ClusterRoleBinding for mirrord-operator-envoy-remote — allows the primary operator's
@@ -480,7 +480,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: mirrord-operator-envoy
-    namespace: {{ .Values.namespace }}
+    namespace: {{ include "mirrord-operator.namespace" $ }}
 {{- end }}
 {{- end }}
 {{- if .Values.operator.multiClusterMemberIamGroup }}

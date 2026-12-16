@@ -1,5 +1,5 @@
 {{- if .Values.openshift }}
-{{- $agentNamespace := .Values.namespace }}
+{{- $agentNamespace := include "mirrord-operator.namespace" $ }}
 {{- $agentServiceAccount := "default" }}
 {{- if and .Values.agent.extraConfig (kindIs "map" .Values.agent.extraConfig) }}
 {{- with get .Values.agent.extraConfig "namespace" }}
@@ -29,6 +29,6 @@ seLinuxContext:
   type: MustRunAs
 seccompProfiles: ["*"]
 users:
-- system:serviceaccount:{{ .Values.namespace }}:{{ .Values.sa.name }}
+- system:serviceaccount:{{ include "mirrord-operator.namespace" $ }}:{{ .Values.sa.name }}
 - system:serviceaccount:{{ $agentNamespace }}:{{ $agentServiceAccount }}
 {{ end }}

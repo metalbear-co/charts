@@ -1,0 +1,8 @@
+createNamespace: true
+
+license:
+  awsMarketplace: true
+  key: "foobar"
+
+sa:
+  roleArn: arn:aws:iam::111122223333:role/mirrord-license-server-role

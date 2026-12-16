@@ -1,3 +1,11 @@
+{{/*
+The namespace of the license server: `namespace`, or the namespace of the release when `namespace`
+is empty.
+*/}}
+{{- define "mirrord-license-server.namespace" -}}
+{{- .Values.namespace | default .Release.Namespace -}}
+{{- end }}
+
 {{/* Common labels */}}
 {{- define "mirrord-license-server.labels" -}}
 app.kubernetes.io/name: {{ $.Chart.Name }}

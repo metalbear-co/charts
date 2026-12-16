@@ -2,6 +2,8 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
+## The namespace of the license server. Leave it empty to use the namespace of the release
+## (`helm install --namespace`).
 namespace: mirrord
 
 ## Whether we should create the namespace or not
@@ -166,6 +168,24 @@ license:
     #   license.pem:
   keyRef: ""
 
+  ## Lets the chart render without a license file, for the license server image from AWS
+  ## Marketplace. That image takes its license from the AWS subscription of the buyer through AWS
+  ## License Manager and keeps it in its database, so `license.file` and `license.pemGsmRef` are not
+  ## used in this mode. A license key (`license.key`, `license.keyRef` or `license.keyGsmRef`) is
+  ## still required, because the operators authenticate against the license server with it.
+  ##
+  ## Only the image from AWS Marketplace can run in this mode; any other image needs a license file
+  ## and does not start without one.
+  ##
+  ## The service account of the license server needs an IAM role (`sa.roleArn`) that allows the
+  ## License Manager actions `license-manager:CheckoutLicense`, `license-manager:CheckInLicense` and
+  ## `license-manager:GetLicense`.
+  ##
+  ## The image from AWS Marketplace runs on Amazon EKS only, because it takes its AWS credentials
+  ## from the IAM role of its service account, through IAM roles for service accounts or EKS Pod
+  ## Identity.
+  awsMarketplace: false
+
 service:
   name: mirrord-operator-license-server
 
@@ -196,6 +216,8 @@ pvc:
 sa:
   name: mirrord-operator-license-server
 
+  ## AWS role ARN to use for IAM role assumption.
+  # roleArn: arn:aws:iam::111122223333:role/mirrord-license-server-role
   ## GCP service account to impersonate.
   # gcpSa: <iam-sa-name>@<iam-sa-project-id>.iam.gserviceaccount.com
 

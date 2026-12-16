@@ -1,0 +1,9 @@
+license:
+  file:
+    secret: mirrord-operator-license
+    data:
+      license.pem: "DOESN'TNEEDTOBOOTSOITCANBEINVALID"
+
+# The chart then installs into the namespace of the release, as the AWS Marketplace chart does.
+namespace: ""
+createNamespace: false

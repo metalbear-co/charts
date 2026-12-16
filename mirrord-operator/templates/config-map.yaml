@@ -2,7 +2,7 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: mirrord-configmap
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}
   {{- if .Values.operator.annotations }}
   annotations:
     {{- include "mirrord-operator.annotations" . | nindent 4 }}
@@ -77,7 +77,9 @@ data:
     {{- end }}
   mssql-branch-config.yaml: |-
     {{- if and .Values.operator.mssqlBranching .Values.operator.mssqlBranchConfig }}
-    {{- toYaml .Values.operator.mssqlBranchConfig | nindent 4 }}
+    {{- /* `toolsImage` reaches the operator as `MSSQL_TOOLS_REGISTRY` (see the Deployment), and
+         the branch config file has no such key. */}}
+    {{- toYaml (omit .Values.operator.mssqlBranchConfig "toolsImage") | nindent 4 }}
     {{- end }}
   redis-branch-config.yaml: |-
     {{- if and .Values.operator.redisBranching .Values.operator.redisBranchConfig }}

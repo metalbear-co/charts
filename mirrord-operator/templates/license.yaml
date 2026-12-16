@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: {{ .Values.license.file.secret }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}
   {{- if .Values.operator.annotations }}
   annotations:
     {{- include "mirrord-operator.annotations" . | nindent 4 }}

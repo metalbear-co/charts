@@ -9,7 +9,7 @@ metadata:
     app: mirrord-operator
     {{- include "mirrord-operator.labels" . | nindent 4 }}
   name: {{ .Values.service.name }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}
 spec:
   ports:
   - name: https

@@ -3,7 +3,7 @@ apiVersion: v1
 kind: Secret
 metadata:
   name: {{ include "mirrord-license-server.samlProxyAssetsSecretName" . }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-license-server.namespace" $ }}
   {{- if .Values.server.annotations }}
   annotations:
     {{- include "mirrord-license-server.annotations" . | nindent 4 }}

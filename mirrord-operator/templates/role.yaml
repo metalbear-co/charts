@@ -23,7 +23,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: mirrord-operator
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-operator.namespace" $ }}
   {{- if .Values.operator.annotations }}
   annotations:
     {{- include "mirrord-operator.annotations" . | nindent 4 }}
@@ -42,6 +42,24 @@ rules:
   - patch
   - update
   {{- end }}
+{{- if and .Values.license.awsMarketplace (not .Values.license.licenseServer) }}
+# The operator from AWS Marketplace creates the Secret that holds its license and keeps it up to
+# date. `create` cannot be limited by resourceNames, so it is a separate rule.
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - create
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  resourceNames:
+  - mirrord-operator-aws-marketplace-license
+  verbs:
+  - update
+{{- end }}
 # For leader election when running multiple replicas
 - apiGroups:
   - coordination.k8s.io

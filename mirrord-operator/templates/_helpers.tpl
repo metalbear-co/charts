@@ -1,3 +1,11 @@
+{{/*
+The namespace of the operator: `namespace`, or the namespace of the release when `namespace` is
+empty.
+*/}}
+{{- define "mirrord-operator.namespace" -}}
+{{- .Values.namespace | default .Release.Namespace -}}
+{{- end }}
+
 {{/* Common labels */}}
 {{- define "mirrord-operator.labels" -}}
 app.kubernetes.io/name: {{ $.Chart.Name }}
@@ -65,7 +73,10 @@ app.kubernetes.io/managed-by: {{ $.Release.Service }}
 it takes its license from that server and the API key is not a credential it can use. */}}
 {{- $hasCloudApiKey := and (not .Values.license.licenseServer) (or $cloudApiKey.key $cloudApiKey.keyRef $cloudApiKey.gsmRef) -}}
 {{- $hasLicenseSource := or .Values.license.key .Values.license.keyRef .Values.license.keyGsmRef .Values.license.file.data .Values.license.pemRef $pemGsmRef -}}
-{{- if not (or $hasLicenseSource $hasCloudApiKey) -}}
+{{- if and .Values.license.awsMarketplace .Values.license.licenseServer (not .Values.license.keyRef) -}}
+{{- fail "With license.awsMarketplace and license.licenseServer set, the operator authenticates against the license server with the license key from the Secret that license.keyRef names, so set license.keyRef." -}}
+{{- end -}}
+{{- if not (or .Values.license.awsMarketplace $hasLicenseSource $hasCloudApiKey) -}}
 {{- if .Values.license.licenseServer -}}
 {{- fail "Set a license source (license.key, license.keyRef, license.keyGsmRef, license.file.data, license.pemRef, or license.pemGsmRef). With license.licenseServer set, the operator authenticates against that server and cannot use a cloud API key." -}}
 {{- end -}}

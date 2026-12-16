@@ -3,7 +3,7 @@ apiVersion: cert-manager.io/v1
 kind: Issuer
 metadata:
   name: {{ .Values.tls.certManager.issuer }}
-  namespace: {{ .Values.namespace }}
+  namespace: {{ include "mirrord-license-server.namespace" $ }}
   {{- if .Values.server.annotations }}
   annotations:
     {{- include "mirrord-license-server.annotations" . | nindent 4 }}
