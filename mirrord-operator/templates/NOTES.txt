@@ -1,6 +1,7 @@
 {{- $cloudApiKey := (.Values.cloud | default dict).apiKey | default dict }}
 {{- $hasCloudApiKey := or $cloudApiKey.key $cloudApiKey.keyRef $cloudApiKey.gsmRef }}
-{{- if not (or .Values.license.key .Values.license.keyRef .Values.license.keyGsmRef $hasCloudApiKey) }}
+{{- /* An operator from AWS Marketplace takes its license from AWS License Manager and needs no key. */}}
+{{- if not (or .Values.license.awsMarketplace .Values.license.key .Values.license.keyRef .Values.license.keyGsmRef $hasCloudApiKey) }}
 WARNING: Missing license key, some mirrord for CI features might not work
 {{- end }}
 {{- if .Values.operator.pauseKedaScaleIn }}

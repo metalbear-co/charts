@@ -77,8 +77,10 @@ operator:
   replicas: 1
 
   # How long Kubernetes waits for an operator pod to exit after asking it to stop.
-  # The operator drains its tasks and then releases leadership, needing a little
-  # over 20 seconds.
+  # The operator drains its tasks and then releases leadership, which can take up to
+  # 20 seconds. With `otelTraceExportUrl` or `otelLogExportUrl` set, it also waits up to
+  # 5 seconds each for the collector to take its last spans and logs before it exits, so
+  # raise this value to at least 30 to keep them when the collector is slow to answer.
   terminationGracePeriodSeconds: 25
 
   # Override the pull policy, useful for local development.
@@ -938,13 +940,17 @@ operator:
   ## `null` (`operator.limits: null`), and it is left out of the pod spec entirely - for clusters
   ## that set container resources themselves through a LimitRange or a VPA, or that run the operator
   ## without a CPU limit so it is never throttled.
+  ##
+  ## The memory limit includes up to 136Mi for the worker processes that run users' jq filters
+  ## (4 workers, each limited to 32Mi of heap and 2Mi of stack). A container that runs out of
+  ## memory is killed whole, so keep that room when lowering the limit.
   requests:
     cpu: 100m
     memory: 100Mi
 
   limits:
     cpu: 500m
-    memory: 200Mi
+    memory: 384Mi
 
   ## Allow to specify tolerations for operator deployment
   # tolerations:

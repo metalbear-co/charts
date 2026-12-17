@@ -210,7 +210,7 @@ operator:
     team: platform
   limits:
     cpu: 200m
-    memory: 200Mi
+    memory: 384Mi
   metrics: true
   extraEnv:
     OPERATOR_METRICS_ADDR: "0.0.0.0:9000"
