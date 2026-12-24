@@ -20,7 +20,7 @@ spec:
     port: {{ .Values.operator.temporalProxy.port }}
     targetPort: temporal
   {{- end }}
-  {{- if .Values.operator.previewEnv }}
+  {{- if or .Values.operator.previewEnv (include "mirrord-operator.kafkaBranchRelayEnabled" .) }}
   - name: db-tunnel
     port: 4980
     targetPort: db-tunnel

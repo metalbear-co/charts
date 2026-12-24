@@ -161,6 +161,10 @@ spec:
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.kafkaSplitting }}
         - name: OPERATOR_KAFKA_BRANCHING
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.kafkaBranching }}
+        {{- if (include "mirrord-operator.kafkaBranchRelayEnabled" .) }}
+        - name: OPERATOR_KAFKA_BRANCH_RELAY
+          value: "true"
+        {{- end }}
         - name: OPERATOR_GCP_PUBSUB_SPLITTING
           value: {{ include "mirrord-operator.checked-bool-ternary" .Values.operator.gcpPubsubSplitting }}
         - name: OPERATOR_AZURE_SERVICE_BUS_SPLITTING
@@ -573,9 +577,9 @@ spec:
         ports:
         - containerPort: {{ .Values.operator.port }}
           name: https
-        {{- if .Values.operator.previewEnv }}
-        {{- /* Fixed port of the preview gateway, which preview sidecars dial on the leader
-             Service. Deliberately not a values knob. */}}
+        {{- if or .Values.operator.previewEnv (include "mirrord-operator.kafkaBranchRelayEnabled" .) }}
+        {{- /* Fixed port of the tunnel gateway, which preview sidecars and Kafka branch relays dial
+             on the leader Service. Deliberately not a values knob. */}}
         - containerPort: 4980
           name: db-tunnel
         {{- end }}

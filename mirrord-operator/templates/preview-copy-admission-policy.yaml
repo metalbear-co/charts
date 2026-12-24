@@ -43,7 +43,7 @@ spec:
     - name: labelKeys
       expression: "['operator.metalbear.co/preview-split-only', 'operator.metalbear.co/preview-replica']"
     - name: annotationKeys
-      expression: "['operator.metalbear.co/preview-split-tmp-resources', 'operator.metalbear.co/preview-kafka-branch-elsewhere', 'operator.metalbear.co/preview-synced-from', 'operator.metalbear.co/preview-primary-uid']"
+      expression: "['operator.metalbear.co/preview-split-tmp-resources', 'operator.metalbear.co/preview-kafka-branch-elsewhere', 'operator.metalbear.co/preview-kafka-branch-relay', 'operator.metalbear.co/preview-synced-from', 'operator.metalbear.co/preview-primary-uid']"
     # One entry per key: `unset`, or `set:` followed by its value, so an empty value still
     # differs from a missing key.
     - name: markers
@@ -70,7 +70,8 @@ spec:
       message: >-
         The labels operator.metalbear.co/preview-split-only and operator.metalbear.co/preview-replica
         and the annotations operator.metalbear.co/preview-split-tmp-resources,
-        operator.metalbear.co/preview-kafka-branch-elsewhere, operator.metalbear.co/preview-synced-from
+        operator.metalbear.co/preview-kafka-branch-elsewhere, operator.metalbear.co/preview-kafka-branch-relay,
+        operator.metalbear.co/preview-synced-from
         and operator.metalbear.co/preview-primary-uid are
         set by the mirrord operator only. Send the PreviewSession again without adding, changing or removing them.
 ---

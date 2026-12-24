@@ -78,7 +78,7 @@ rules:
   - update
   - patch
 # Preview session sync controller - watches PreviewSession CRs on primary,
-# syncs to default cluster, syncs status back
+# syncs to the cluster that runs the preview, syncs status back
 - apiGroups:
   - preview.mirrord.metalbear.co
   resources:
@@ -286,7 +286,8 @@ rules:
   verbs:
   - get
   - list
-# The envoy port-forwards to branch DB pods on the DEFAULT cluster to serve those tunnels.
+# The envoy port-forwards to branch DB pods, and to the brokers of Kafka branches, on the DEFAULT
+# cluster to serve those tunnels.
 # Branch pod names are generated, so the grant cannot be pinned with resourceNames. This
 # credential is the ENVOY'S OWN and never leaves the primary operator's process - unlike the
 # retired branch-proxy design, no workload namespace ever holds it.
@@ -349,6 +350,16 @@ rules:
   - get
   - list
   - watch
+# A Job or a CronJob is targeted through a copy, which the primary makes on a cluster that has it.
+# The primary also reads the target's pod template on the cluster that builds a database branch,
+# before it creates the branch for a developer logged in through SSO.
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  - cronjobs
+  verbs:
+  - get
 {{- if .Values.operator.previewEnv }}
 # Preview copies have their own session-owned Secret in each workload cluster.
 - apiGroups: [""]
@@ -375,16 +386,6 @@ rules:
   - create
   - get
   - patch
-# Before the primary creates a branch for a developer logged in through SSO, it reads the
-# target's pod template here, on the cluster that builds the branch. Deployments, StatefulSets,
-# ReplicaSets, Rollouts and pods are granted above; a Job or CronJob target needs these.
-- apiGroups:
-  - batch
-  resources:
-  - jobs
-  - cronjobs
-  verbs:
-  - get
 {{- end }}
 {{- if .Values.operator.sqsSplitting }}
 # SQS session management for copy target + SQS splitting.
@@ -432,6 +433,22 @@ rules:
   - get
   - update
   - patch
+{{- end }}
+{{- if and .Values.operator.kafkaSplitting .Values.operator.kafkaBranching }}
+# The envoy watches the Kafka branch relays of every cluster, and keeps a claim on the Default
+# cluster for each cluster that has one, so that a branch's broker there runs until its last user on
+# any cluster is gone. It deletes the claim when the relay is gone.
+- apiGroups:
+  - queues.mirrord.metalbear.co
+  resources:
+  - mirrordclusterkafkabranches
+  verbs:
+  - get
+  - list
+  - watch
+  - create
+  - patch
+  - delete
 {{- end }}
 {{- if not (or .Values.operator.multiClusterMemberIamGroup .Values.operator.multiClusterMemberAzureGroup .Values.operator.multiClusterMemberGcpPrincipal) }}
 ---

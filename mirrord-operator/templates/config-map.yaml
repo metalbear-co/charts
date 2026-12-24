@@ -110,6 +110,11 @@ data:
     clusterName: {{ .Values.operator.multiCluster.clusterName | default "primary" | quote }}
     defaultCluster: {{ .Values.operator.multiCluster.defaultCluster | quote }}
     managementOnly: {{ .Values.operator.multiCluster.managementOnly | default false }}
+    {{- $dbBranchLocation := (.Values.operator.multiCluster.dbBranches).location | default "default-cluster" }}
+    {{- if not (has $dbBranchLocation (list "default-cluster" "target-cluster")) }}
+    {{- fail (printf "operator.multiCluster.dbBranches.location is %q; set it to `default-cluster` or `target-cluster`" $dbBranchLocation) }}
+    {{- end }}
+    dbBranchLocation: {{ $dbBranchLocation | quote }}
     {{- /*
       The `Secs` names are what this chart shipped with, and are still honored so an existing
       values file keeps working. This fallback only works because values.yaml ships no default

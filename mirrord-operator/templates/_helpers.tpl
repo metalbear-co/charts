@@ -409,6 +409,19 @@ true
 {{- end }}
 
 {{/*
+Whether this operator may run Kafka branch relays: pods that carry a session key's Kafka branch from
+the Default cluster to this one. `true` on a cluster of a multi-cluster setup that runs sessions,
+when Kafka branching is on, else empty.
+*/}}
+{{- define "mirrord-operator.kafkaBranchRelayEnabled" -}}
+{{- $multiCluster := .Values.operator.multiCluster -}}
+{{- $runsSessions := or .Values.operator.multiClusterMember (and $multiCluster.enabled (not $multiCluster.managementOnly)) -}}
+{{- if and .Values.operator.kafkaSplitting .Values.operator.kafkaBranching $runsSessions -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/*
 Renders "true" when the operator writes the shared MutatingWebhookConfiguration, and nothing
 otherwise, so it works directly in `if`: queue splitting registers one webhook per workload it
 patches there, and with previews on the operator removes from it the webhook that records who

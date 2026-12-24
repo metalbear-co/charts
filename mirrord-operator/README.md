@@ -127,7 +127,9 @@ On the host network, every port that the operator listens on is a port of its no
 free there:
 
 * `operator.port`.
-* 4980, the preview environment gateway, while `operator.previewEnv` is on (the default).
+* 4980, the gateway of preview environments and Kafka branch relays, while `operator.previewEnv` is
+  on (the default), and with `operator.kafkaSplitting` and `operator.kafkaBranching` on a workload
+  cluster of a multi-cluster setup.
 * `operator.temporalProxy.port` (7233 by default), with `operator.temporalSplitting`.
 * 9000, the metrics endpoint, with `operator.metrics`.
 
@@ -137,7 +139,7 @@ keeps serving.
 
 #### Security
 
-On the host network, `operator.port`, 4980 (the preview environment gateway),
+On the host network, `operator.port`, 4980 (the gateway of previews and Kafka branch relays),
 `operator.temporalProxy.port` and 9000 (the metrics endpoint) can be reached on the IP address of
 every node that runs an operator pod, by anything that the node security group lets in. The Temporal
 proxy and the metrics endpoint don't authenticate their clients, and the Temporal proxy forwards

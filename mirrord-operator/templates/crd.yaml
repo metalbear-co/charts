@@ -12903,6 +12903,11 @@ spec:
                   Runs the session's Kafka queues against the session key's branch broker instead of
                   splitting them on the workload's Kafka.
                 type: boolean
+              kafkaBranchElsewhere:
+                description: |-
+                  Set together with `kafkaBranch` when the branch broker runs on another cluster, and this
+                  one reaches it through a relay.
+                type: boolean
               namespace:
                 description: Namespace of the target workload (same as the MirrordSplitConfig namespace).
                 type: string
@@ -13672,6 +13677,10 @@ spec:
   scope: Cluster
   versions:
   - additionalPrinterColumns:
+    - description: What the branch runs on this cluster.
+      jsonPath: .spec.role
+      name: Role
+      type: string
     - description: Lifecycle phase of the broker.
       jsonPath: .status.phase
       name: Phase
@@ -13701,7 +13710,47 @@ spec:
 
               Each `MirrordClusterSplitSession` using the branch holds an owner reference to it, so the
               broker is garbage collected with the last of them.
+
+              In a multi-cluster setup the broker of a key runs on the Default cluster only, and `role` says
+              what the branch is on each cluster, see [`KafkaBranchRole`].
             properties:
+              claim:
+                description: Whom a `claim` holds the broker for. Set only with that role.
+                nullable: true
+                properties:
+                  cluster:
+                    description: Name of the cluster that runs the relay.
+                    type: string
+                  primary:
+                    description: >-
+                      Name of the Primary cluster that wrote the claim, which alone renews and
+                      deletes it.
+                    type: string
+                  renewedAt:
+                    description: |-
+                      When the Primary last saw the relay. The Default cluster's operator deletes a claim that
+                      is not renewed for an hour, so a Primary that is gone leaves no broker behind.
+                    format: date-time
+                    type: string
+                required:
+                - cluster
+                - primary
+                - renewedAt
+                type: object
+              role:
+                default: broker
+                description: |-
+                  What the branch runs on this cluster.
+
+                  Written always, the default included: two sessions of one key that disagree about it then
+                  conflict in their server-side apply, instead of one turning the other's broker into a
+                  relay.
+                enum:
+                - unknown
+                - broker
+                - relay
+                - claim
+                type: string
               sessionKey:
                 description: Session key whose sessions share this broker.
                 type: string
@@ -13903,7 +13952,9 @@ spec:
                 description: Primary cluster
                 type: string
               target:
-                description: Target same for all workload clusters
+                description: |-
+                  Target same for all workload clusters. A label target has the kind `label` and its
+                  selector, such as `app=web,tier=api`, as the name.
                 properties:
                   apiVersion:
                     description: Kubernetes resource apiVersion.

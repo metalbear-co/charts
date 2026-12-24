@@ -534,9 +534,9 @@ operator:
     # clusterName: "primary"
 
     # DEFAULT CLUSTER: Where stateful operations happen (REQUIRED when multi-cluster enabled)
-    # - DB branches are created here
-    # - File operations read/write from here
-    # - Outgoing traffic originates from here
+    # - DB branches are created here, unless `dbBranches.location` below says otherwise
+    # - File operations read/write from here, for a session whose target this cluster has
+    # - Outgoing traffic originates from here, for such a session
     # Must match the `name` of one of your cluster Secrets
     defaultCluster: ""
 
@@ -561,24 +561,49 @@ operator:
 
     # How long a multi-cluster session may wait for its first client connection (seconds).
     # Defaults to 180.
-    # Sessions are created on every cluster before any client connects, and setting them up can
-    # take a while when queue splitting waits for target pods to roll. Deleting a session also
-    # deletes its child sessions on every cluster, so this must outlast setup.
+    # A session is created on every cluster that has its target before any client connects, and
+    # setting it up can take a while when queue splitting waits for target pods to roll. Deleting
+    # a session also deletes its child sessions on those clusters, so this must outlast setup.
     # sessionSetupDeadlineSeconds: 180
+
+    # Database branches across the fleet. Set on the primary only.
+    dbBranches:
+      # Which cluster builds a branch.
+      #
+      #   default-cluster (default) - always the DEFAULT cluster, so only a target that runs
+      #                               there can use a branch
+      #   target-cluster            - a cluster that has the target: the DEFAULT cluster when it
+      #                               does, else the first one by name
+      #
+      # Use `target-cluster` when some services with a database run only on clusters other than
+      # the default one. The branching values, such as `pgBranching`, then have to be on in the
+      # chart of the default cluster, which first receives a branch's literal connection values,
+      # and of every cluster whose targets use branches. The target's namespace has to exist on
+      # the default cluster too for a branch with literal values. The clusters that build branches
+      # also need to reach the source database. A session runs from the cluster of its branches, so
+      # services that share a branch `id` have to run on one cluster.
+      #
+      # A branch stays on the cluster that built it when this value changes.
+      location: default-cluster
 
     # Preview environment behavior across the fleet.
     preview:
       # Where a preview's pods run.
       #
       #   default-cluster (default) - pods on the DEFAULT cluster only
-      #   replicas                  - a full replica on EVERY workload cluster: own pods,
-      #                               own local HTTP steal, own local queue split
+      #   replicas                  - a full replica on EVERY workload cluster that has the
+      #                               target: own pods, own local HTTP steal, own local
+      #                               queue split
       #
-      # Queue-splitting previews apply their splits on every cluster in BOTH modes - so
-      # matched messages from anywhere keep reaching the preview either way, except Temporal
-      # tasks: a default-cluster preview reads those on the Default cluster only, and on the
+      # A preview whose target the Default cluster does not have runs from the first cluster by
+      # name that has it, which then takes the Default cluster's part below. With database
+      # branches it runs where they were built (`dbBranches.location` above).
+      #
+      # Queue-splitting previews apply their splits on every cluster with the target in BOTH
+      # modes - so matched messages from anywhere keep reaching the preview either way, except
+      # Temporal tasks: a default-cluster preview reads those on the Default cluster only, and on the
       # other clusters its full task buffer drops the preview's matched tasks there, while
-      # that cluster's deployed worker keeps getting its own (operators 3.241.0 to 3.248.0
+      # that cluster's deployed worker keeps getting its own (operators 3.241.0 to 3.247.0
       # instead stop that cluster's split from polling the task queue for that task kind
       # until the preview ends). Apart from that, the modes only differ in where pods run.
       #
@@ -590,9 +615,9 @@ operator:
       #     that already exist and are already serving)
       #   - previews split Temporal task queues, so every cluster's matched tasks reach
       #     a replica that reads them
-      #   (previews with Kafka branching run only in `default-cluster`, where the branch runs
-      #   on the Default cluster and the other clusters split none of the preview's Kafka
-      #   queues; they fail in `replicas`)
+      #   (previews with Kafka branching run in both modes: the branch's broker runs on the
+      #   Default cluster, and replicas on the other clusters reach it through a relay, which
+      #   needs `kafkaSplitting` and `kafkaBranching` in the chart of each of them)
       # Stay on `default-cluster` when:
       #   - previews are exercised via their share link or requests you steer yourself -
       #     that traffic enters one cluster anyway, so extra replicas would sit unused
@@ -601,7 +626,7 @@ operator:
       mode: default-cluster
 
       # Max concurrent branch-DB connections one workload cluster's replicas may hold open
-      # through the branch tunnel. Only applies with `mode: replicas` AND database branching:
+      # through the branch tunnel. For databases it applies with `mode: replicas` AND branching:
       # replicas on non-default clusters reach branch DBs over the tunnel, and each live
       # connection holds one stream plus one port-forward on the default cluster's apiserver.
       #
@@ -614,6 +639,9 @@ operator:
       # The default suits roughly 25-50 concurrently connected replicas per cluster with
       # typical pool sizes. Raising it trades more concurrent port-forwards on the default
       # cluster's apiserver.
+      #
+      # In both modes, the connections that a workload cluster's apps hold to the brokers of
+      # Kafka branches on the Default cluster count toward it too, those of sessions included.
       maxTunnelStreams: 256
 
       # Who checks that a preview's creator may preview its target. Set it on the primary and

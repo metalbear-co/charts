@@ -82,7 +82,8 @@ namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
 # For reading the `default` namespace UID, used as a stable per-cluster
 # identifier attached to telemetry events and written, with the operator's isolation marker,
 # into the `UserMetadata` of every Azure Service Bus queue and subscription the operator creates,
-# so its leftover sweep can tell its own entities from another operator's. Also for listing the
+# so its leftover sweep can tell its own entities from another operator's. A multi-cluster primary
+# tells its copied pods and Kafka branch claims from another primary's by it. Also for listing the
 # namespaces a CLI logged in through SSO may list targets in (`mirrord ls`), which the operator
 # filters with RBAC. With `namespaced: true`, the operator also watches the namespaces that
 # `namespaceSelector` selects, to work in them.
@@ -181,6 +182,9 @@ namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
   - list
   - get
   - patch
+  # The Default cluster drops claims of a Primary that is gone, and a Primary that is the Default
+  # cluster withdraws its own.
+  - delete
 - apiGroups:
   - queues.mirrord.metalbear.co
   resources:
@@ -658,6 +662,8 @@ namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
 # They also cover the Secret each split session keeps its rendered files in, for files
 # from those two sources. The session owns it, so Kubernetes deletes it with the session,
 # and the operator deletes it itself once the session has no such file left.
+# A Kafka branch relay keeps its tunnel certificate in one too, in the operator's namespace, next
+# to the gateway's CA.
 # User Secrets are never modified.
 - apiGroups:
   - ''
@@ -913,10 +919,11 @@ namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
 {{- end }}
 {{- end }}
 {{- if .Values.operator.multiCluster.enabled }}
-{{- if and (not .Values.operator.multiCluster.managementOnly) (or .Values.operator.previewEnv .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching) }}
+{{- if and (not .Values.operator.multiCluster.managementOnly) (or .Values.operator.previewEnv (and .Values.operator.kafkaSplitting .Values.operator.kafkaBranching) .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching) }}
 # When the primary is itself the default (workload) cluster, its envoy serves branch
 # tunnels by port-forwarding to branch DB pods, and the synced code of previews by
-# port-forwarding to the preview pod's sync sidecar, with the operator's OWN
+# port-forwarding to the preview pod's sync sidecar, and Kafka branch relays by
+# port-forwarding to the branch's broker, with the operator's OWN
 # ServiceAccount (ConfigFileClusterProvider::get_cluster_client's local path) - the
 # member-side mirrord-operator-envoy-remote grant never applies here. Pod names are
 # generated, so the grant cannot be pinned with resourceNames. kube-rs port-forwards
@@ -928,6 +935,17 @@ namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
   verbs:
   - get
   - create
+# When it is not the default cluster, its own pods reach branches through the tunnel like those of
+# any other workload cluster. Its envoy then opens the tunnel to its own cluster, with the
+# operator's own ServiceAccount too. The upgrade is a GET on the collection path, which the
+# apiserver authorizes as `list`.
+- apiGroups:
+  - operator.metalbear.co
+  resources:
+  - branchtunnels
+  verbs:
+  - get
+  - list
 {{- end }}
 {{- end }}
 {{- if .Values.operator.previewEnv }}
