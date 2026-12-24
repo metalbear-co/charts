@@ -6611,6 +6611,16 @@ spec:
                   splitting.
                 nullable: true
                 properties:
+                  createId:
+                    description: |-
+                      Random id that the operator writes as a label on the topic or subscription when it creates
+                      it for this record. Cleanup deletes only a resource with that label: when the name was
+                      taken, the create is refused and the resource under the name is someone else's. Set when the
+                      split config's `tmpNameTemplate` has no random part. Absent for random names and on records
+                      of older operators. Cleanup then deletes only a resource without the label, or one that it
+                      may not read.
+                    nullable: true
+                    type: string
                   kind:
                     enum:
                     - topic
@@ -6914,6 +6924,16 @@ spec:
                         splitting.
                       nullable: true
                       properties:
+                        createId:
+                          description: |-
+                            Random id that the operator writes as a label on the topic or subscription when it creates
+                            it for this record. Cleanup deletes only a resource with that label: when the name was
+                            taken, the create is refused and the resource under the name is someone else's. Set when the
+                            split config's `tmpNameTemplate` has no random part. Absent for random names and on records
+                            of older operators. Cleanup then deletes only a resource without the label, or one that it
+                            may not read.
+                          nullable: true
+                          type: string
                         kind:
                           enum:
                           - topic
