@@ -15,9 +15,12 @@
      policy. `operator.previewCopyAdmissionPolicy=false` leaves it out too, which the manifest
      for `mirrord operator install` sets, since that manifest is rendered without the cluster's
      version and must apply on any cluster. An unset value counts as on, so an upgrade with
-     `--reuse-values` from a chart without it keeps the check. The keys must match
-     `PREVIEW_COPY_LABELS` and `PREVIEW_COPY_ANNOTATIONS` in
-     `crates/operator-metadata/src/controller.rs`, which a unit test in `target.rs` checks. */}}
+     `--reuse-values` from a chart without it keeps the check. It keeps the two annotations that
+     name the primary's session a copy came from the same way, since a workload cluster set to
+     `primary` trusts the primary's record of its creator check only when it is bound to them. The
+     keys must match `PREVIEW_COPY_LABELS`, `PREVIEW_COPY_ANNOTATIONS` and
+     `PREVIEW_COPY_SOURCE_ANNOTATIONS` in `crates/operator-metadata/src/controller.rs`, which a
+     unit test in `target.rs` checks. */}}
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -40,7 +43,7 @@ spec:
     - name: labelKeys
       expression: "['operator.metalbear.co/preview-split-only', 'operator.metalbear.co/preview-replica']"
     - name: annotationKeys
-      expression: "['operator.metalbear.co/preview-split-tmp-resources']"
+      expression: "['operator.metalbear.co/preview-split-tmp-resources', 'operator.metalbear.co/preview-kafka-branch-elsewhere', 'operator.metalbear.co/preview-synced-from', 'operator.metalbear.co/preview-primary-uid']"
     # One entry per key: `unset`, or `set:` followed by its value, so an empty value still
     # differs from a missing key.
     - name: markers
@@ -66,8 +69,10 @@ spec:
       reason: Forbidden
       message: >-
         The labels operator.metalbear.co/preview-split-only and operator.metalbear.co/preview-replica
-        and the annotation operator.metalbear.co/preview-split-tmp-resources are set by the mirrord
-        operator only. Send the PreviewSession again without adding, changing or removing them.
+        and the annotations operator.metalbear.co/preview-split-tmp-resources,
+        operator.metalbear.co/preview-kafka-branch-elsewhere, operator.metalbear.co/preview-synced-from
+        and operator.metalbear.co/preview-primary-uid are
+        set by the mirrord operator only. Send the PreviewSession again without adding, changing or removing them.
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding

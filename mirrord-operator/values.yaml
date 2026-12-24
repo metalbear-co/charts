@@ -28,8 +28,12 @@ roleNamespaces:
 ## namespaces. When `true`, the ClusterRole keeps only the rules for cluster-scoped resources
 ## (for example nodes, SubjectAccessReviews, MutatingWebhookConfigurations and the mirrord
 ## `MirrordCluster*` resources). The rules for namespaced resources (for example pods, deployments
-## and secrets) go in a `mirrord-operator-namespaced` Role and RoleBinding in each namespace of
-## `allowedNamespaces` and in the operator namespace (`namespace`).
+## and secrets) go in the `mirrord-operator-namespaced` ClusterRole, which a RoleBinding grants in
+## each namespace of `allowedNamespaces` and in the operator namespace (`namespace`).
+##
+## The operator also works in the namespaces that `namespaceSelector` selects, and follows their
+## labels without a restart. In those namespaces, you create a RoleBinding of the
+## `mirrord-operator-namespaced` ClusterRole to the operator's ServiceAccount yourself.
 ##
 ## The operator then refuses sessions and copy targets in other namespaces. The namespaces must
 ## exist before you install the chart. These namespaces must also be in the list:
@@ -41,6 +45,13 @@ roleNamespaces:
 namespaced: false
 ## The namespaces where the operator can work when `namespaced` is `true`.
 allowedNamespaces: []
+## The label selector of more namespaces where the operator can work when `namespaced` is `true`.
+## Defaults to `mirrord.metalbear.co/enabled=true`. Without `namespaced`, the chart refuses it.
+namespaceSelector: ""
+## Whether the chart creates the RoleBindings of the `mirrord-operator-namespaced` ClusterRole in
+## `allowedNamespaces` when `namespaced` is `true`. Set `false` to create them yourself. The chart
+## always creates the one in the operator namespace.
+namespacedRoleBindings: true
 
 ## Additional Kubernetes resources to create with the chart. Entries are rendered as templates,
 ## so they can reference chart values and release information.
@@ -181,7 +192,10 @@ operator:
     # Service Bus gives no notice when a rule changes, so a subscription whose rules something
     # writes back during a split (an app that sets up its rules when it starts, a Terraform run)
     # gets the split's copies until the next read narrows them again. Each read is one request
-    # per narrowed subscription, more past 100 rules. Between 10 and 3600.
+    # per narrowed subscription, more past 100 rules. A read can come later than this interval:
+    # the reads of all splits of this operator on a namespace take turns, 16 at a time, and wait
+    # for up to 10 seconds each time Service Bus answers that the namespace is busy. Between 10
+    # and 3600.
     filterCheckIntervalSeconds: 60
   # Has to be set to `true` in order to use the Redis Pub/Sub queue splitting feature.
   redisPubsubSplitting: false
@@ -342,8 +356,10 @@ operator:
   dbBranchingLiteralCredentials: true
   # Enables the preview environments feature. Set to `false` to leave out the PreviewSession CRD,
   # the operator permissions that preview environments need, and the admission policy below. With
-  # it on, the chart also installs the `mirrord-operator-pod-mutator` MutatingWebhookConfiguration,
-  # where the operator registers the webhook that records who created each PreviewSession.
+  # it on, the chart also installs the `mirrord-operator-preview-owner`
+  # MutatingWebhookConfiguration, where the operator registers the webhook that records who created
+  # each PreviewSession, and the `mirrord-operator-pod-mutator` one, where older operators, from
+  # 3.245.0, registered it and the operator removes it.
   previewEnv: true
   # With `previewEnv` on Kubernetes 1.30 or newer, installs the cluster-scoped
   # `mirrord-operator-preview-copies` ValidatingAdmissionPolicy and its binding. They refuse a
@@ -561,9 +577,10 @@ operator:
       # Queue-splitting previews apply their splits on every cluster in BOTH modes - so
       # matched messages from anywhere keep reaching the preview either way, except Temporal
       # tasks: a default-cluster preview reads those on the Default cluster only, and on the
-      # other clusters its full task buffer stops that cluster's split from polling the
-      # task queue for that task kind until the preview ends. Apart from that, the modes
-      # only differ in where pods run.
+      # other clusters its full task buffer drops the preview's matched tasks there, while
+      # that cluster's deployed worker keeps getting its own (operators 3.241.0 to 3.248.0
+      # instead stop that cluster's split from polling the task queue for that task kind
+      # until the preview ends). Apart from that, the modes only differ in where pods run.
       #
       # Use `replicas` when:
       #   - previews must catch baggage-tagged HTTP arriving through your load balancer,
@@ -573,6 +590,9 @@ operator:
       #     that already exist and are already serving)
       #   - previews split Temporal task queues, so every cluster's matched tasks reach
       #     a replica that reads them
+      #   (previews with Kafka branching run only in `default-cluster`, where the branch runs
+      #   on the Default cluster and the other clusters split none of the preview's Kafka
+      #   queues; they fail in `replicas`)
       # Stay on `default-cluster` when:
       #   - previews are exercised via their share link or requests you steer yourself -
       #     that traffic enters one cluster anyway, so extra replicas would sit unused
@@ -595,6 +615,41 @@ operator:
       # typical pool sizes. Raising it trades more concurrent port-forwards on the default
       # cluster's apiserver.
       maxTunnelStreams: 256
+
+      # Who checks that a preview's creator may preview its target. Set it on the primary and
+      # on every workload cluster (`multiClusterMember`): each one reads its own value.
+      #
+      #   primary (default) - the primary decides for the whole fleet, as it does for a mirrord
+      #                       session through it: it refuses the create unless the creator may
+      #                       `get` and `proxy` the target in `targets` on the primary. The
+      #                       workload clusters set to `primary`, and the primary itself when it
+      #                       is also the Default cluster, run the previews it marked without
+      #                       the workload, ConfigMap and Secret reads. It checks a marked preview again
+      #                       when it starts, 10 minutes later, and at an edit that changes its
+      #                       creator, target or namespace. At start and 10 minutes later it
+      #                       removes the mark when the creator fails, and keeps it when the
+      #                       check gets no answer, a failed authorizer included. On GKE, a creator whose `targets` grant
+      #                       comes only from IAM fails these checks once the sign-in details
+      #                       the API server checks it with expire, so grant creators through
+      #                       RoleBindings. A running preview that trusted the mark, on a
+      #                       workload cluster or on a primary that is also the Default
+      #                       cluster, starts again once it goes and checks the creator on its
+      #                       own cluster, so it fails where the creator has no binding there. Where
+      #                       `mirrord preview logs` checks `pods/log`, it checks it on the
+      #                       primary only.
+      #   eachCluster       - this cluster asks its own RBAC for every preview it runs: the
+      #                       target, the workload, and every ConfigMap and Secret its pods read,
+      #                       so the creator needs a binding on it. Set on the primary, it marks
+      #                       nothing and removes its earlier marks when it starts, 10 minutes
+      #                       later and at a later spec or operator write, so every workload
+      #                       cluster checks once its copy loses the mark (a running copy on a
+      #                       cluster set to `primary` starts again and fails where the creator
+      #                       has no binding), and
+      #                       `mirrord preview logs` checks `pods/log` on each of them.
+      #
+      # A workload cluster set to `eachCluster` checks the creator by itself whatever the primary
+      # runs. `mirrord preview logs` follows the primary's value only.
+      creatorCheck: primary
 
     # Remote cluster configuration
     #
@@ -893,6 +948,57 @@ operator:
   ## # and partition settings cannot be changed.
   ## brokerConfig:
   ##   message.max.bytes: "10485760"
+  ## # A second listener on every new branch broker, for clients outside the cluster, such as
+  ## # an app in another cluster that reaches the broker over a VPN. Each new broker gets the
+  ## # Service `<branch name>-external` in front of it, and once ready its address in the
+  ## # branch's `status.externalBootstrapServers`; sessions keep the in-cluster address. The
+  ## # listener is plaintext without authentication, like the in-cluster one. The operator reads
+  ## # this when it starts: the port and host reach only brokers started after that, the
+  ## # `service` settings reach every branch's Service. A setting it cannot use stops it once
+  ## # it becomes the leader: a port, host or ranges it refuses, a missing `advertisedHost`, no
+  ## # `loadBalancerSourceRanges` for `LoadBalancer`, a `type` other than `LoadBalancer` or
+  ## # `ClusterIP`, an annotation value that is not a string (quote `"true"`), or a key it does
+  ## # not know here. A Service the API server refuses is removed, the broker
+  ## # keeps serving sessions, and a ready branch's `status.message` says why; it also says
+  ## # when a load balancer has no address yet, and the address waits for one. Restart the
+  ## # operator right after an upgrade that removes this: until then it still applies each
+  ## # branch's Service without the `patch` permission it needs, so the message of each ready
+  ## # branch whose broker serves the listener says the API server refuses the Service with a
+  ## # 403, and its Service is removed.
+  ## externalListener:
+  ##   # Port of the listener on the broker, on the Service, and in the advertised address
+  ##   # (default: 9094), from 1024 to 65535, other than 9092 and 9093, which the broker uses.
+  ##   port: 9094
+  ##   # Required. Host the broker advertises, without a port: a DNS name that resolves to the
+  ##   # Service from where clients run. It must hold `{name}`, which is replaced with the
+  ##   # branch's name, so each branch has a host of its own; the name stays the same for a
+  ##   # session key. Once `{name}` is replaced, it must be a valid DNS name whose first label
+  ##   # has at most 57 characters, which leaves room for the prefix external-dns adds.
+  ##   advertisedHost: "{name}.kafka.example.internal"
+  ##   service:
+  ##     # `LoadBalancer` (default) or `ClusterIP`. `ClusterIP` suits only clients whose
+  ##     # network routes this cluster's Service IPs, which a plain VPN to GKE or EKS does not.
+  ##     type: LoadBalancer
+  ##     # In a value, `{name}` is replaced with the branch's name, and `{host}` with the host
+  ##     # the broker advertises: the one it started with, so a running broker keeps its DNS
+  ##     # name when `advertisedHost` changes. Add your cloud's annotations for an internal
+  ##     # load balancer, or it may face the internet.
+  ##     annotations:
+  ##       external-dns.alpha.kubernetes.io/hostname: "{host}"
+  ##       # GKE.
+  ##       networking.gke.io/load-balancer-type: "Internal"
+  ##       # GKE, only when clients come from other regions, such as a VPN tunnel there: it
+  ##       # opens the load balancer to every region of the network.
+  ##       # networking.gke.io/internal-load-balancer-allow-global-access: "true"
+  ##       # EKS, instead of the GKE ones, with the built-in load balancer:
+  ##       # service.beta.kubernetes.io/aws-load-balancer-internal: "true"
+  ##       # or with the AWS Load Balancer Controller:
+  ##       # service.beta.kubernetes.io/aws-load-balancer-type: "external"
+  ##       # service.beta.kubernetes.io/aws-load-balancer-scheme: "internal"
+  ##     # Client IP ranges the load balancer accepts, where the cloud supports it; required
+  ##     # for `LoadBalancer`, refused for `ClusterIP`. `["0.0.0.0/0"]` accepts every IPv4
+  ##     # address. They bind only the load balancer, not the Service's node ports.
+  ##     loadBalancerSourceRanges: ["10.0.0.0/8"]
 
   kafkaSplittingSidecar:
     # Enables a sidecar container responsible for Java Kafka clients.
@@ -1005,18 +1111,26 @@ operator:
   ##   image:
   ##     registry: "custom-mysql-registry"
   ##   migrationImages:
-  ##     # Registry per schema-migration tool, used by the matching `migrations.flavor`.
-  ##     # When unset, each defaults to its upstream image; when set, the registry is used
-  ##     # with that tool's pinned tag. The per-branch `migrations` config in mirrord.json
-  ##     # can override the full image.
+  ##     # Registry and tag per schema-migration tool, used by the matching
+  ##     # `migrations.flavor`. When unset, each defaults to the image MetalBear publishes
+  ##     # with the operator's version, with only the PostgreSQL, MariaDB and SQL Server JDBC
+  ##     # drivers. A registry without a tag gets the tag of the upstream image the operator
+  ##     # ran before (`13`, `4.33`), kept only so an older mirror keeps working; a mirror of
+  ##     # MetalBear's images copies each release under its version and sets `tag` to it on
+  ##     # upgrade. The per-branch `migrations` config in mirrord.json can override the full
+  ##     # image.
   ##     flyway:
-  ##       # Defaults to `flyway/flyway:13`; a registry here is used with the tag `13`.
+  ##       # Defaults to `ghcr.io/metalbear-co/mirrord-flyway:<operator version>`; a registry
+  ##       # here is used with `tag`, or with `13` when `tag` is unset.
   ##       registry: "custom-flyway-registry"
+  ##       # For a mirror of MetalBear's images; leave it unset for a mirror of upstream's.
+  ##       tag: "3.249.0"
   ##     liquibase:
-  ##       # Defaults to `liquibase/liquibase:4.33`; a registry here is used with the tag `4.33`.
-  ##       # Upstream 4.33 has open CVEs (bundled JRE, jackson-databind) and no fixed 4.x release;
-  ##       # point this at a registry that serves a patched build under the tag `4.33`.
+  ##       # Defaults to `ghcr.io/metalbear-co/mirrord-liquibase:<operator version>`; a
+  ##       # registry here is used with `tag`, or with `4.33` when `tag` is unset.
   ##       registry: "custom-liquibase-registry"
+  ##       # For a mirror of MetalBear's images; leave it unset for a mirror of upstream's.
+  ##       tag: "3.249.0"
   ##   imagePullSecrets:
   ##     - name: "mysql-registry-secret"
   ##   imagePullPolicy: "IfNotPresent"
@@ -1070,18 +1184,26 @@ operator:
   ##     # Defaults to `docker.io/library/mariadb` with tag `12`.
   ##     registry: "custom-mariadb-registry"
   ##   migrationImages:
-  ##     # Registry per schema-migration tool, used by the matching `migrations.flavor`.
-  ##     # When unset, each defaults to its upstream image; when set, the registry is used
-  ##     # with that tool's pinned tag. The per-branch `migrations` config in mirrord.json
-  ##     # can override the full image.
+  ##     # Registry and tag per schema-migration tool, used by the matching
+  ##     # `migrations.flavor`. When unset, each defaults to the image MetalBear publishes
+  ##     # with the operator's version, with only the PostgreSQL, MariaDB and SQL Server JDBC
+  ##     # drivers. A registry without a tag gets the tag of the upstream image the operator
+  ##     # ran before (`13`, `4.33`), kept only so an older mirror keeps working; a mirror of
+  ##     # MetalBear's images copies each release under its version and sets `tag` to it on
+  ##     # upgrade. The per-branch `migrations` config in mirrord.json can override the full
+  ##     # image.
   ##     flyway:
-  ##       # Defaults to `flyway/flyway:13`; a registry here is used with the tag `13`.
+  ##       # Defaults to `ghcr.io/metalbear-co/mirrord-flyway:<operator version>`; a registry
+  ##       # here is used with `tag`, or with `13` when `tag` is unset.
   ##       registry: "custom-flyway-registry"
+  ##       # For a mirror of MetalBear's images; leave it unset for a mirror of upstream's.
+  ##       tag: "3.249.0"
   ##     liquibase:
-  ##       # Defaults to `liquibase/liquibase:4.33`; a registry here is used with the tag `4.33`.
-  ##       # Upstream 4.33 has open CVEs (bundled JRE, jackson-databind) and no fixed 4.x release;
-  ##       # point this at a registry that serves a patched build under the tag `4.33`.
+  ##       # Defaults to `ghcr.io/metalbear-co/mirrord-liquibase:<operator version>`; a
+  ##       # registry here is used with `tag`, or with `4.33` when `tag` is unset.
   ##       registry: "custom-liquibase-registry"
+  ##       # For a mirror of MetalBear's images; leave it unset for a mirror of upstream's.
+  ##       tag: "3.249.0"
   ##   imagePullSecrets:
   ##     - name: "mariadb-registry-secret"
   ##   imagePullPolicy: "IfNotPresent"
@@ -1130,18 +1252,26 @@ operator:
   ##     # Tag can be specified by the user when requesting a new branch, defaulting to `17`.
   ##     registry: "custom-postgres-registry"
   ##   migrationImages:
-  ##     # Registry per schema-migration tool, used by the matching `migrations.flavor`.
-  ##     # When unset, each defaults to its upstream image; when set, the registry is used
-  ##     # with that tool's pinned tag. The per-branch `migrations` config in mirrord.json
-  ##     # can override the full image.
+  ##     # Registry and tag per schema-migration tool, used by the matching
+  ##     # `migrations.flavor`. When unset, each defaults to the image MetalBear publishes
+  ##     # with the operator's version, with only the PostgreSQL, MariaDB and SQL Server JDBC
+  ##     # drivers. A registry without a tag gets the tag of the upstream image the operator
+  ##     # ran before (`13`, `4.33`), kept only so an older mirror keeps working; a mirror of
+  ##     # MetalBear's images copies each release under its version and sets `tag` to it on
+  ##     # upgrade. The per-branch `migrations` config in mirrord.json can override the full
+  ##     # image.
   ##     flyway:
-  ##       # Defaults to `flyway/flyway:13`; a registry here is used with the tag `13`.
+  ##       # Defaults to `ghcr.io/metalbear-co/mirrord-flyway:<operator version>`; a registry
+  ##       # here is used with `tag`, or with `13` when `tag` is unset.
   ##       registry: "custom-flyway-registry"
+  ##       # For a mirror of MetalBear's images; leave it unset for a mirror of upstream's.
+  ##       tag: "3.249.0"
   ##     liquibase:
-  ##       # Defaults to `liquibase/liquibase:4.33`; a registry here is used with the tag `4.33`.
-  ##       # Upstream 4.33 has open CVEs (bundled JRE, jackson-databind) and no fixed 4.x release;
-  ##       # point this at a registry that serves a patched build under the tag `4.33`.
+  ##       # Defaults to `ghcr.io/metalbear-co/mirrord-liquibase:<operator version>`; a
+  ##       # registry here is used with `tag`, or with `4.33` when `tag` is unset.
   ##       registry: "custom-liquibase-registry"
+  ##       # For a mirror of MetalBear's images; leave it unset for a mirror of upstream's.
+  ##       tag: "3.249.0"
   ##   # Environment for container-flavor migration Jobs. `inherit` (default true) hands the
   ##   # Job the target container's env and envFrom, so an app image boots the same way its
   ##   # real pods do; `env`/`envFrom` are admin extras in plain Kubernetes shapes, so

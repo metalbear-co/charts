@@ -1,0 +1,11 @@
+license:
+  file:
+    secret: mirrord-operator-license
+    data:
+      license.pem: "DOESN'TNEEDTOBOOTSOITCANBEINVALID"
+
+namespaced: true
+allowedNamespaces:
+  - namespace1
+namespaceSelector: team=payments
+namespacedRoleBindings: false

@@ -6707,6 +6707,21 @@ spec:
                     - consumer
                     - unknown
                     type: string
+                  mainOutput:
+                    description: |-
+                      For a stream, whether it is a split's main output stream, the one the target workload
+                      reads through its `-consumer` consumer while it is patched. Messages that consumer has not
+                      processed when the split ends are unread for good, so cleanup keeps the stream until the
+                      consumer's backlog is empty or the consumer is gone, and while it cannot read the backlog;
+                      session streams are deleted outright. Older operators do not know the field and delete
+                      either way.
+
+                      Absent on records written by older operators, which named main output streams
+                      `mirrord-tmp-<10 letters>-main-...`, so cleanup tells those apart by name instead, as for
+                      [`RmqResource::main_output`]. Names can come from `tmpNameTemplate`, so records that have
+                      the field are never classified by name.
+                    nullable: true
+                    type: boolean
                   name:
                     description: Stream or consumer name.
                     type: string
@@ -6995,6 +7010,21 @@ spec:
                           - consumer
                           - unknown
                           type: string
+                        mainOutput:
+                          description: |-
+                            For a stream, whether it is a split's main output stream, the one the target workload
+                            reads through its `-consumer` consumer while it is patched. Messages that consumer has not
+                            processed when the split ends are unread for good, so cleanup keeps the stream until the
+                            consumer's backlog is empty or the consumer is gone, and while it cannot read the backlog;
+                            session streams are deleted outright. Older operators do not know the field and delete
+                            either way.
+
+                            Absent on records written by older operators, which named main output streams
+                            `mirrord-tmp-<10 letters>-main-...`, so cleanup tells those apart by name instead, as for
+                            [`RmqResource::main_output`]. Names can come from `tmpNameTemplate`, so records that have
+                            the field are never classified by name.
+                          nullable: true
+                          type: boolean
                         name:
                           description: Stream or consumer name.
                           type: string
@@ -7078,6 +7108,19 @@ spec:
                       description: Temporary SQS queue created for queue splitting.
                       nullable: true
                       properties:
+                        mainOutput:
+                          description: |-
+                            Whether this is a split's main output queue, the one the target workload reads while it
+                            is patched. Messages still in it when the split ends are unread for good, so cleanup keeps
+                            it until it is empty, and while it cannot count them; session queues are deleted
+                            outright. Older operators do not know the field and delete either way.
+
+                            Absent on records written by older operators, which named main output queues
+                            `mirrord-main-...`, so cleanup tells those apart by name instead, as for
+                            [`RmqResource::main_output`]. Names can come from `tmpNameTemplate`, so records that have
+                            the field are never classified by name.
+                          nullable: true
+                          type: boolean
                         nameOrUrl:
                           type: string
                       required:
@@ -7184,6 +7227,19 @@ spec:
                 description: Temporary SQS queue created for queue splitting.
                 nullable: true
                 properties:
+                  mainOutput:
+                    description: |-
+                      Whether this is a split's main output queue, the one the target workload reads while it
+                      is patched. Messages still in it when the split ends are unread for good, so cleanup keeps
+                      it until it is empty, and while it cannot count them; session queues are deleted
+                      outright. Older operators do not know the field and delete either way.
+
+                      Absent on records written by older operators, which named main output queues
+                      `mirrord-main-...`, so cleanup tells those apart by name instead, as for
+                      [`RmqResource::main_output`]. Names can come from `tmpNameTemplate`, so records that have
+                      the field are never classified by name.
+                    nullable: true
+                    type: boolean
                   nameOrUrl:
                     type: string
                 required:
@@ -10370,7 +10426,17 @@ spec:
                   operator has in flight on the task queue, which end within about 30 seconds, the Temporal
                   client's call timeout, so the drain of a Temporal split that holds no task still lasts about
                   that long, or `drainTimeout` when that is shorter: aborting a poll loses a task the server
-                  already handed to it.
+                  already handed to it. A check that can't read the queue ends the window early on some
+                  brokers, also when `drainTimeout` is longer. GCP Pub/Sub ends it at the first check that
+                  fails. Kafka ends it at the first check when the lag check returns no figure (an older
+                  Java sidecar), and for a Streams target recovered after an operator restart, which has no
+                  group to check. An SQS split queue whose messages cannot be counted, and an Azure Service
+                  Bus queue or subscription whose leftover messages the operator can't read because Service
+                  Bus does not answer or the check fails, hold the window like one with messages, until
+                  `drainTimeout` or 10 minutes of such checks in a row, whichever comes first. RabbitMQ,
+                  BullMQ and NATS keep checking until `drainTimeout`. SQS and NATS do not delete a split
+                  queue that still holds messages when the window ends, or whose messages cannot be counted:
+                  they keep it, list it in the `Drained` status condition, and delete it once it is empty.
                 format: uint32
                 minimum: 0.0
                 nullable: true
@@ -12403,21 +12469,29 @@ spec:
                       description: |-
                         Name of a `MirrordPropertyList` with additional queue-specific operator settings,
                         resolved like `clientConfig`.
-                        For Temporal, supports `max_buffered_tasks`, the number of workflow tasks and, separately,
-                        activity tasks the operator buffers per virtual task queue (128 of each when omitted, `0` for no
-                        cap). While any virtual task queue of a split, the main one or a session's, is full for a task
-                        kind, the split stops polling that original task queue for that kind, so none of its virtual
-                        queues receives such tasks until the full queue is below the cap again; the split's other task
-                        queues, and another split's polls of the same task queue, keep flowing. No task is dropped while
-                        the split runs; a split that ends drops the tasks its drain left (see `drainTimeout`) and an
-                        operator restart drops every buffered task, which Temporal dispatches again when their
-                        timeouts run out. A session's tasks go to the main queue when the
-                        session ends, while a split resumed after an operator restart ingests before the session
-                        re-attaches, or when the session's filter fails to evaluate. A full queue no worker polls (a
-                        target scaled to zero, a session worker that is not running) holds the split's polls of the task
-                        queue until a worker polls it or the queue goes away, a session's with its session and the main
-                        one with the split. A buffered task's Temporal timeouts keep running while it waits. Read when
-                        the split starts or resumes, so a change applies at the next split start or operator restart.
+                        For Temporal, supports `max_buffered_tasks`, the number of workflow tasks and,
+                        separately, activity tasks the operator buffers per virtual task queue (128 of each when
+                        omitted, `0` for no cap). While the main virtual task queue of a split is full for a
+                        task kind, the split stops polling that original task queue for that kind, so none of
+                        its virtual queues receives such tasks until main is below the cap again; the split's
+                        other task queues, and another split's polls of the same task queue, keep flowing. A
+                        main queue no worker polls (a target scaled to zero) holds the split's polls of the task
+                        queue until a worker polls it or the split goes away. A session's full virtual task
+                        queue drops the tasks routed to it, and the split keeps polling for main and the other
+                        sessions; Temporal dispatches a dropped task again once its timeout is over, as far as
+                        the task's retries allow (from a workflow task's fourth attempt its timeout adds a
+                        backoff of up to 10 minutes by default), and a dropped legacy query fails at its caller's
+                        deadline. A buffered task whose timeout is over leaves the buffer instead of reaching a
+                        worker, when a worker polls, a task is routed to its session queue or its session ends;
+                        a workflow task past its third attempt whose history spans several pages has no timeout
+                        the operator can read, and leaves a session queue when the next task of its run arrives. A
+                        split that ends drops the tasks its drain left (see `drainTimeout`) and an operator
+                        restart drops every buffered task, which Temporal dispatches again when their timeouts
+                        run out. A session's tasks go to the main queue when the session ends, while a split
+                        resumed after an operator restart ingests before the session re-attaches, or when the
+                        session's filter fails to evaluate. A buffered task's Temporal timeouts keep running
+                        while it waits. Read when the split starts or resumes, so a change applies at the next
+                        split start or operator restart.
                         For an Azure Service Bus queue that requires sessions, supports `max_concurrent_sessions`,
                         how many of its sessions the operator forwards at once (1 to 100, default 8).
                       nullable: true
@@ -13606,6 +13680,10 @@ spec:
       jsonPath: .status.bootstrapServers
       name: Bootstrap
       type: string
+    - description: Address clients outside the cluster connect to.
+      jsonPath: .status.externalBootstrapServers
+      name: External
+      type: string
     - description: Time since the resource was created.
       jsonPath: .metadata.creationTimestamp
       name: Age
@@ -13637,8 +13715,22 @@ spec:
                 description: Address the sessions' apps connect to, as `host:port`.
                 nullable: true
                 type: string
+              externalBootstrapServers:
+                description: |-
+                  Address clients outside the cluster connect to, as `host:port`: the address the broker
+                  advertises on its external listener. Set while the broker is ready and its external
+                  Service is in place: the operator's Kafka branch config has the external listener, the
+                  broker started with it, and a `LoadBalancer` Service's load balancer has an address. A
+                  failed request about the Service keeps it while the Service may still be in place, with
+                  the failure in `message`; it goes when the operator found no Service and could not create
+                  one, or is removing the Service.
+                nullable: true
+                type: string
               message:
-                description: Why the broker is not ready.
+                description: |-
+                  Why the broker is not ready, or, on a ready branch, why its external Service is not in
+                  place, so `externalBootstrapServers` is not set. A request about that Service that
+                  failed is also shown here.
                 nullable: true
                 type: string
               phase:

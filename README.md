@@ -185,9 +185,51 @@ allowedNamespaces:
 ```
 
 The `mirrord-operator` ClusterRole then keeps only the rules for cluster-scoped resources. The chart
-puts the rules for namespaced resources in a `mirrord-operator-namespaced` Role and RoleBinding in
-each allowed namespace and in the operator namespace. The operator refuses sessions in other
-namespaces. This mode does not support multi-cluster.
+puts the rules for namespaced resources in the `mirrord-operator-namespaced` ClusterRole, and binds
+it with a RoleBinding in each allowed namespace and in the operator namespace. Set
+`namespacedRoleBindings: false` to create the RoleBindings in the allowed namespaces yourself. The
+operator refuses sessions in other namespaces. This mode does not support multi-cluster.
+
+The operator also works in the namespaces with the label `mirrord.metalbear.co/enabled=true`, or
+with the label that `namespaceSelector` selects. It follows the labels without a restart. In each
+of those namespaces, create a RoleBinding of the `mirrord-operator-namespaced` ClusterRole to the
+operator's ServiceAccount:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  # Not `mirrord-operator-namespaced-binding`: the chart uses that name in `allowedNamespaces`, and
+  # Helm fails if you add this namespace there later and a RoleBinding with that name exists.
+  name: mirrord-operator-team-c
+  namespace: team-c
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: mirrord-operator-namespaced
+subjects:
+  - kind: ServiceAccount
+    name: mirrord-operator
+    namespace: mirrord
+```
+
+When you remove the label, the operator closes the mirrord sessions in the namespace, and deletes
+the agents, copy target pods, previews and database branches that it made there. It keeps your
+`MirrordSplitConfig`s, but removes its finalizer from them. This cleanup usually takes a few seconds.
+
+Keep the RoleBinding until the cleanup finishes. The operator then logs `Deleted the operator's
+objects in a namespace that is no longer allowed`. Also make sure that no
+`MirrordClusterWorkloadPatch` names a workload in the namespace, because the operator restores these
+workloads separately. If you delete the RoleBinding too early, the operator logs a warning, and you
+must delete these resources and remove the operator's finalizers from them yourself.
+
+The operator does not clean up in these cases. Delete the previews and the database branches in the
+namespace first. A `MirrordSplitConfig` there keeps the operator's finalizer, so remove it yourself, or
+you cannot delete the `MirrordSplitConfig`:
+
+- You remove a namespace from `allowedNamespaces`, or change `namespaceSelector`. Both restart the
+  operator.
+- The operator restarts before the cleanup finishes, or is not running when you remove the label.
 
 > Learn more about [copy-target namespaces](https://metalbear.co/mirrord/docs/using-mirrord/copy-target/).
 

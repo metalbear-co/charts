@@ -8,8 +8,8 @@ cluster-scoped resource in `operatorClusterRules`, because a Role cannot give ac
 cluster-scoped resources.
 
 By default, the `mirrord-operator` ClusterRole has both sets of rules. With `namespaced: true`, it
-has only the cluster rules, and a Role in each allowed namespace has the namespaced rules (see
-`operator-namespaced-role.yaml`).
+has only the cluster rules, and the `mirrord-operator-namespaced` ClusterRole, bound in each allowed
+namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
 */}}
 
 {{- define "mirrord-operator.operatorClusterRules" -}}
@@ -84,7 +84,8 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
 # into the `UserMetadata` of every Azure Service Bus queue and subscription the operator creates,
 # so its leftover sweep can tell its own entities from another operator's. Also for listing the
 # namespaces a CLI logged in through SSO may list targets in (`mirrord ls`), which the operator
-# filters with RBAC.
+# filters with RBAC. With `namespaced: true`, the operator also watches the namespaces that
+# `namespaceSelector` selects, to work in them.
 - apiGroups:
     - ''
   resources:
@@ -92,6 +93,9 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
   verbs:
     - get
     - list
+{{- if .Values.namespaced }}
+    - watch
+{{- end }}
 # For fetching the operator cluster role.
 # The role is used as an owner reference
 # for various native resources created by the operator.
@@ -116,15 +120,31 @@ has only the cluster rules, and a Role in each allowed namespace has the namespa
     - delete
 {{- if include "mirrord-operator.mutatingWebhooksEnabled" . }}
 # For registering the pod mutating webhooks queue splitting uses to change env vars, ConfigMap
-# volumes and files in the target's pods, and the webhook that records who created each
-# PreviewSession. Scoped to the one configuration the chart installs
-# (mutating-webhook-configuration.yaml): this image only edits its `webhooks` list.
+# volumes and files in the target's pods, and the KEDA ScaledObject webhooks of its splits, and
+# for removing the webhook that records who created each PreviewSession, which operators from
+# 3.245.0 registered here, as this one does when its own configuration is missing. Scoped to
+# the configuration the chart installs (mutating-webhook-configuration.yaml): this image only
+# edits its `webhooks` list.
 - apiGroups:
     - admissionregistration.k8s.io
   resources:
     - mutatingwebhookconfigurations
   resourceNames:
     - mirrord-operator-pod-mutator
+  verbs:
+    - get
+    - patch
+{{- end }}
+{{- if .Values.operator.previewEnv }}
+# For registering the webhook that records who created each PreviewSession. Scoped to the
+# configuration the chart installs for it (preview-owner-webhook-configuration.yaml): this image
+# only edits its `webhooks` list.
+- apiGroups:
+    - admissionregistration.k8s.io
+  resources:
+    - mutatingwebhookconfigurations
+  resourceNames:
+    - mirrord-operator-preview-owner
   verbs:
     - get
     - patch

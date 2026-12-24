@@ -1,0 +1,31 @@
+{{- /* The first release whose operator registers the owner webhook here. An `operator.imageTag`
+     set to an older release runs an operator that registers it in mirrord-operator-pod-mutator
+     and never writes this object, so the chart leaves it out: an entry a newer operator wrote
+     here earlier, with that process's CA, would otherwise stay and refuse every PreviewSession
+     write. A tag that is not a plain version (a digest, a commit) and the chart's own default
+     tag render it. Moves with the release that first ships this file. */}}
+{{- $ownConfigSince := "3.248.0-0" }}
+{{- $imageTag := toString (.Values.operator.imageTag | default "") }}
+{{- $olderImage := and (regexMatch "^v?[0-9]+\\.[0-9]+\\.[0-9]+$" $imageTag) (semverCompare (printf "<%s" $ownConfigSince) $imageTag) }}
+{{- if and .Values.operator.previewEnv (not $olderImage) }}
+{{- /* Holds the webhook that records who created each PreviewSession, one entry per operator
+     marker. Its own object rather than an entry in mirrord-operator-pod-mutator, so a
+     `helm rollback` to a chart without it, or `helm uninstall`, deletes the entry with it:
+     an older operator keeps the entries it does not know in the shared configuration, and a
+     `failurePolicy: Fail` entry nobody answers refuses every PreviewSession write it selects.
+     Installed without webhooks, so the operator never needs `create` or `delete` on webhook
+     configurations, and the ClusterRole grants only `get` and `patch` on this exact name. The
+     operator fills in `webhooks` at runtime; the field is left out here so `helm upgrade` keeps
+     the registered webhook. The name must match `WEBHOOK_CONFIG_NAME` in
+     `crates/operator-controller/src/preview_owner_webhook.rs`. */}}
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: mirrord-operator-preview-owner
+  {{- if .Values.operator.annotations }}
+  annotations:
+    {{- include "mirrord-operator.annotations" . | nindent 4 }}
+  {{- end }}
+  labels:
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
+{{- end }}

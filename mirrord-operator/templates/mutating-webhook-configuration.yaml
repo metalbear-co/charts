@@ -1,7 +1,9 @@
 {{- if include "mirrord-operator.mutatingWebhooksEnabled" . }}
-{{- /* Holds the operator's mutating webhooks: one pod webhook per workload that queue splitting
-     patches, one KEDA ScaledObject webhook per split that redirects the target's scaling
-     triggers, and with previews on, one webhook that records who created each PreviewSession.
+{{- /* Holds the operator's pod mutating webhooks: one pod webhook per workload that queue
+     splitting patches, and one KEDA ScaledObject webhook per split that redirects the target's
+     scaling triggers. The webhook that records who created each PreviewSession has a
+     configuration of its own (preview-owner-webhook-configuration.yaml); with previews on, the
+     operator removes the entry that older operators, from 3.245.0, registered for it here.
      Installed only with queue splitting or previews on, and without webhooks, so the operator
      never needs `create` or `delete` on webhook configurations: Kubernetes cannot restrict `create` to a
      name, and the ClusterRole grants only `get` and `patch` on this exact name. The operator

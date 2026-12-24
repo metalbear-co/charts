@@ -164,8 +164,9 @@ rules:
   verbs:
   - get
 # Before returning a cluster's preview logs to a developer logged in through SSO, or to any reader
-# when the primary is not the default cluster, the primary asks that cluster whether the reader
-# may `get pods/log` there.
+# when the primary is not the default cluster, the primary asks whether the reader may
+# `get pods/log`: itself alone with `operator.multiCluster.preview.creatorCheck: primary`, each
+# cluster with `eachCluster`.
 - apiGroups:
   - authorization.k8s.io
   resources:

@@ -409,11 +409,13 @@ true
 {{- end }}
 
 {{/*
-Renders "true" when the operator registers mutating webhooks, and nothing otherwise, so it works
-directly in `if`: queue splitting registers one per workload it patches, and previews register one
-that records who created each `PreviewSession` (`preview_owner_webhook` in `operator-controller`).
-This decides whether the chart installs the shared MutatingWebhookConfiguration and lets the
-operator `get` and `patch` it.
+Renders "true" when the operator writes the shared MutatingWebhookConfiguration, and nothing
+otherwise, so it works directly in `if`: queue splitting registers one webhook per workload it
+patches there, and with previews on the operator removes from it the webhook that records who
+created each `PreviewSession`, which older operators, from 3.245.0, registered there and this one
+registers in `preview-owner-webhook-configuration.yaml` (`preview_owner_webhook` in
+`operator-controller`). This decides whether the chart installs the shared configuration and lets
+the operator `get` and `patch` it.
 */}}
 {{- define "mirrord-operator.mutatingWebhooksEnabled" -}}
 {{- if or (include "mirrord-operator.queueSplittingEnabled" .) .Values.operator.previewEnv -}}

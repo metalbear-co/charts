@@ -80,7 +80,10 @@ rules:
   - patch
 {{- if and .Values.operator.kafkaSplitting .Values.operator.kafkaBranching }}
 # Each Kafka branch broker sits behind a Service in the operator's namespace. Owner references
-# clean it up with the branch; `delete` covers a stale one left by a branch of the same name.
+# clean it up with the branch; `delete` covers a stale one left by a branch of the same name,
+# the external Service of a broker that served `kafkaBranchConfig.externalListener` once that
+# is removed, and an external Service the API server refuses to update, so the older one does
+# not stay open.
 - apiGroups:
   - ""
   resources:
@@ -88,6 +91,16 @@ rules:
   verbs:
   - create
   - delete
+{{- if (.Values.operator.kafkaBranchConfig | default dict).externalListener }}
+# `patch` applies the external Service of each branch, so changed settings reach it. An upgrade
+# that removes the listener takes it away before the operator restarts and stops applying.
+- apiGroups:
+  - ""
+  resources:
+  - services
+  verbs:
+  - patch
+{{- end }}
 {{- end }}
 {{- if (.Values.cowDbBranching | default dict).enabled }}
 # A snapshot build reads copies of the Secrets and ConfigMaps the branch's pod would read, and

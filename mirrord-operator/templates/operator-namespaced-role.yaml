@@ -1,6 +1,9 @@
 {{- /*
-With `namespaced: true`, the operator gets its rules for namespaced resources only in the allowed
-namespaces and in its own namespace, instead of in all namespaces through its ClusterRole.
+With `namespaced: true`, the operator's rules for namespaced resources are in the
+`mirrord-operator-namespaced` ClusterRole. A RoleBinding to it gives the operator the rules in one
+namespace. The chart binds it in the operator's namespace and in each of the `allowedNamespaces`.
+Set `namespacedRoleBindings: false` to opt out of the RoleBindings in the `allowedNamespaces` and
+manage them yourself. A labeled namespace always needs a RoleBinding from outside the chart.
 */}}
 {{- if .Values.namespaced }}
 {{- if or .Values.operator.multiCluster.enabled .Values.operator.multiClusterMember }}
@@ -15,26 +18,27 @@ namespaces and in its own namespace, instead of in all namespaces through its Cl
 {{- end }}
 {{- end }}
 {{- end }}
-{{- range $namespaces }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
+kind: ClusterRole
 metadata:
   name: mirrord-operator-namespaced
-  namespace: {{ . }}
-  {{- if $.Values.operator.annotations }}
+  {{- if .Values.operator.annotations }}
   annotations:
-    {{- include "mirrord-operator.annotations" $ | nindent 4 }}
+    {{- include "mirrord-operator.annotations" . | nindent 4 }}
   {{- end }}
   labels:
-    {{- include "mirrord-operator.labels" $ | nindent 4 }}
+    {{- include "mirrord-operator.labels" . | nindent 4 }}
 rules:
-{{- include "mirrord-operator.operatorNamespacedRules" $ | nindent 0 }}
+{{- include "mirrord-operator.operatorNamespacedRules" . | nindent 0 }}
+{{- $bindAllowed := or (not (hasKey .Values "namespacedRoleBindings")) .Values.namespacedRoleBindings }}
+{{- $bound := ternary $namespaces (list (include "mirrord-operator.namespace" $)) $bindAllowed }}
+{{- range $bound }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: mirrord-operator-namespaced
+  name: mirrord-operator-namespaced-binding
   namespace: {{ . }}
   {{- if $.Values.operator.annotations }}
   annotations:
@@ -44,7 +48,7 @@ metadata:
     {{- include "mirrord-operator.labels" $ | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: Role
+  kind: ClusterRole
   name: mirrord-operator-namespaced
 subjects:
 - apiGroup: ''
@@ -52,4 +56,7 @@ subjects:
   name: {{ $.Values.sa.name }}
   namespace: {{ include "mirrord-operator.namespace" $ }}
 {{- end }}
+{{- else if trim (default "" .Values.namespaceSelector) }}
+{{- /* Without `namespaced`, the operator works in all namespaces, which the user did not ask for. */}}
+{{- fail "namespaceSelector requires namespaced: true." }}
 {{- end }}

@@ -124,6 +124,10 @@ spec:
         - name: OPERATOR_ALLOWED_NAMESPACES
           value: {{ join "," .Values.allowedNamespaces | quote }}
         {{- end }}
+        {{- with trim (default "" .Values.namespaceSelector) }}
+        - name: OPERATOR_NAMESPACE_SELECTOR
+          value: {{ . | quote }}
+        {{- end }}
         {{- end }}
         - name: OPERATOR_SERVICE_NAME
           value: mirrord-operator
@@ -455,6 +459,15 @@ spec:
         - name: OPERATOR_MC_TUNNEL_MAX_STREAMS
           value: {{ $preview.maxTunnelStreams | quote }}
         {{- end }}
+        {{- end }}
+        {{- /* Read on the primary and on every workload cluster, which installs as a member. */}}
+        {{- if or .Values.operator.multiCluster.enabled .Values.operator.multiClusterMember }}
+        {{- $creatorCheck := $preview.creatorCheck | default "primary" }}
+        {{- if not (has $creatorCheck (list "primary" "eachCluster")) }}
+        {{- fail (printf "operator.multiCluster.preview.creatorCheck is %q; set it to `primary` or `eachCluster`" $creatorCheck) }}
+        {{- end }}
+        - name: OPERATOR_MC_PREVIEW_CREATOR_CHECK
+          value: {{ $creatorCheck | quote }}
         {{- end }}
         {{- with .Values.operator.extraEnv }}
         {{- include "mirrord-operator.extraEnv" . | trim | nindent 8 }}
