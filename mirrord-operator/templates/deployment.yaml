@@ -583,6 +583,12 @@ spec:
         - containerPort: 4980
           name: db-tunnel
         {{- end }}
+        {{- if and .Values.operator.shareIngress .Values.operator.shareIngress.shareDomain }}
+        {{- /* Fixed port of the share listener, where mirrord-share-ingress sends share link
+             visitors' requests on the leader Service. Deliberately not a values knob. */}}
+        - containerPort: 4981
+          name: share
+        {{- end }}
         {{- if .Values.operator.temporalSplitting }}
         - containerPort: {{ .Values.operator.temporalProxy.port }}
           name: temporal

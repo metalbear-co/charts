@@ -80,6 +80,12 @@ spec:
         - name: OPERATOR_SHARE_INGRESS_APP_DOMAIN
           value: {{ . | quote }}
         {{- end }}
+        - name: OPERATOR_SHARE_INGRESS_OPERATOR_URL
+          value: {{ .Values.shareIngress.operatorUrl | default (printf "https://mirrord-operator.%s.svc:4981" .Values.namespace) | quote }}
+        {{- with .Values.shareIngress.operatorCa }}
+        - name: OPERATOR_SHARE_INGRESS_OPERATOR_CA
+          value: {{ . | quote }}
+        {{- end }}
         - name: OPERATOR_SHARE_INGRESS_NOT_FOUND_REDIRECT
           value: {{ $notFoundRedirect | ternary "true" "false" | quote }}
         - name: OPERATOR_SHARE_INGRESS_JSON_LOG

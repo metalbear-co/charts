@@ -15,9 +15,13 @@ The node security group must allow the control plane to reach the nodes on port 
 The control plane reaches the operator once this command shows the APIService as Available True:
 
   kubectl get apiservice v1.operator.metalbear.co
-{{- if or .Values.operator.temporalSplitting .Values.operator.metrics }}
+{{- $shareDomain := (.Values.operator.shareIngress | default dict).shareDomain }}
+{{- if or $shareDomain .Values.operator.temporalSplitting .Values.operator.metrics }}
 
 WARNING: On the host network, these listeners are ports of the node, and they don't authenticate clients:
+{{- if $shareDomain }}
+  - The share listener, on port 4981. It forwards requests to the applications of shared sessions and previews, and only mirrord-share-ingress needs it.
+{{- end }}
 {{- if .Values.operator.temporalSplitting }}
   - The Temporal proxy, on port {{ .Values.operator.temporalProxy.port }}. It forwards requests with the operator's Temporal credentials.
 {{- end }}

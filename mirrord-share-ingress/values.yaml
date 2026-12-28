@@ -16,6 +16,15 @@ shareIngress:
     # redirects to `appDomain` after five seconds. When false, it gets a plain "Preview not
     # found" 404 page with no refresh and no JavaScript, and `appDomain` is not needed.
     redirect: true
+  # Address of the operator's share listener. The operator records on each share link whether the
+  # link's requests go to this address, where the operator delivers them to the mirrord session or
+  # preview itself, or to the target's Service. Empty uses the `mirrord-operator` Service in this
+  # chart's `namespace`.
+  operatorUrl: ""
+  # PEM bundle of the CA that signs the operator's serving certificate (`tls` in the
+  # operator chart). When empty, share-ingress doesn't verify the certificate of the operator's
+  # share listener, as the operator's APIService doesn't by default.
+  operatorCa: ""
 
 server:
   image: ghcr.io/metalbear-co/operator

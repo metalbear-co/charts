@@ -75,6 +75,9 @@ spec:
                     description: |-
                       Copy modes branches may use. Empty allows every mode.
 
+                      The mode `empty` still copies the rows of the tables that a branch lists in `copy.tables`.
+                      To keep rows out of branches, block the database in `block`.
+
                       Branches of engines without copy modes are not affected.
                     items:
                       description: How a branch is seeded from its source database.
@@ -94,9 +97,17 @@ spec:
                         Names are matched using `*` and `?`, where `?` matches exactly one occurrence of any
                         character and `*` matches arbitrary many (including zero) occurrences of any character.
                         Each name field matches only the engines that have that kind of name.
+
+                        Names of `mssql`, `mysql`, and `mariadb` databases match whatever their case, since those
+                        servers can take `orders` and `ORDERS` for the same database. Every other name is
+                        case-sensitive.
                       properties:
                         bucket:
-                          description: Source bucket name, for `s3`.
+                          description: |-
+                            Source bucket name, for `s3`.
+
+                            An S3 access point does not show which bucket it belongs to, so a rule with this field
+                            blocks every branch whose source is the alias or ARN of one.
                           nullable: true
                           type: string
                         databaseName:
@@ -691,6 +702,9 @@ spec:
                     description: |-
                       Copy modes branches may use. Empty allows every mode.
 
+                      The mode `empty` still copies the rows of the tables that a branch lists in `copy.tables`.
+                      To keep rows out of branches, block the database in `block`.
+
                       Branches of engines without copy modes are not affected.
                     items:
                       description: How a branch is seeded from its source database.
@@ -710,9 +724,17 @@ spec:
                         Names are matched using `*` and `?`, where `?` matches exactly one occurrence of any
                         character and `*` matches arbitrary many (including zero) occurrences of any character.
                         Each name field matches only the engines that have that kind of name.
+
+                        Names of `mssql`, `mysql`, and `mariadb` databases match whatever their case, since those
+                        servers can take `orders` and `ORDERS` for the same database. Every other name is
+                        case-sensitive.
                       properties:
                         bucket:
-                          description: Source bucket name, for `s3`.
+                          description: |-
+                            Source bucket name, for `s3`.
+
+                            An S3 access point does not show which bucket it belongs to, so a rule with this field
+                            blocks every branch whose source is the alias or ARN of one.
                           nullable: true
                           type: string
                         databaseName:
@@ -6385,6 +6407,13 @@ spec:
                     maximum: 65535.0
                     minimum: 0.0
                     type: integer
+                  viaOperator:
+                    default: false
+                    description: |-
+                      Whether share-ingress sends the link's requests to the operator, which delivers them to the
+                      session, instead of to the target's Service. The operator picks the path when it records
+                      the link, and share-ingress follows it.
+                    type: boolean
                 required:
                 - container
                 - entryPort
@@ -7416,6 +7445,11 @@ spec:
       jsonPath: .status.shareHost
       name: Share Host
       type: string
+    - description: Per-service host the preview is shared on.
+      jsonPath: .status.serviceShareHost
+      name: Service Share Host
+      priority: 1
+      type: string
     - description: Why the session failed.
       jsonPath: .status.failureMessage
       name: Failure
@@ -8205,12 +8239,17 @@ spec:
                 description: |-
                   Share host of the session this one replaces.
 
-                  `mirrord preview start` copies the replaced session's `status.shareHost` here when it
-                  starts a new session for the same key and target (typically a new image), so the preview
-                  link stays the same across pushes. The operator keeps this host only when it is one it
-                  could have minted for this key under its own share domain. An absent (what older CLIs
-                  send) or rejected host goes through the operator's normal host selection: a random
-                  suffix by default, or the key-derived host with `shareIngress.stableSlugs`.
+                  `mirrord preview start` and `mirrord preview up` copy the replaced session's
+                  `status.shareHost` here when starting a new session for the same key and target (typically
+                  a new image), so posted links stay the same across pushes. The operator honours this host
+                  only when it is a global (`<key>`) or per-service (`<service>--<key>`) host it could have
+                  minted for this service and key under its own share domain. A carried global host also
+                  derives the paired per-service host (sharing its random suffix, and dropping only the
+                  global host if another live session already holds it); a carried per-service host
+                  preserves only that per-service host and never claims the key's global host. An absent
+                  (what older CLIs send) or rejected host goes through normal minting:
+                  `<service>--<key>-<random>` by default, or `<service>--<key>` with
+                  `shareIngress.stableSlugs` (plus the global host on the key's first shareable session).
                 nullable: true
                 type: string
               specResources:
@@ -8655,22 +8694,65 @@ spec:
                 - Paused
                 - Unknown
                 type: string
+              serviceShareHost:
+                description: |-
+                  Per-service public host at which this preview is reachable through `mirrord-share-ingress`.
+
+                  Minted as `<service>--<key>.<shareDomain>` (with `shareIngress.stableSlugs`) or
+                  `<service>--<key>-<random>.<shareDomain>` whenever the operator mints a share host for the
+                  session. On the key's first shareable session it pairs with the global host in
+                  [`Self::share_host`] (sharing the same random suffix when `stableSlugs` is off); on later
+                  sessions under that key both fields hold this per-service host. `None` when share-ingress
+                  is not configured, for sessions that receive no share host, or on sessions stamped by an
+                  operator that predates per-service hosts; callers reading the per-service URL fall back to
+                  [`Self::share_host`].
+
+                  For example, for key `pr-123` on `preview.example.com` with first session `web` and second
+                  session `api`, depending on `shareIngress.stableSlugs`:
+
+                  - `stableSlugs: true`, first session (`web`): `web--pr-123.preview.example.com` (paired
+                    with `shareHost` `pr-123.preview.example.com`).
+                  - `stableSlugs: true`, second session (`api`): `api--pr-123.preview.example.com` (same as
+                    `shareHost`).
+                  - `stableSlugs: false`, first session (`web`): `web--pr-123-a1b2c3.preview.example.com`
+                    (paired with `shareHost` `pr-123-a1b2c3.preview.example.com`, sharing the same
+                    6-character suffix).
+                  - `stableSlugs: false`, second session (`api`): `api--pr-123-d4e5f6.preview.example.com`
+                    (same as `shareHost`).
+                nullable: true
+                type: string
               shareHost:
                 description: |-
                   Public host at which this preview is reachable through `mirrord-share-ingress`.
 
                   Minted by the operator as `<slug>.<shareDomain>` when the operator is configured with a
-                  share domain, whatever the session's HTTP filter. A session with a custom filter also
-                  routes requests that carry the `baggage: mirrord-session=<key>` header share-ingress
-                  injects, so its own filter keeps working while the share link reaches the preview.
-                  `None` when share-ingress is not configured, or when running against an older operator
-                  that does not set this field. Operators before 3.198.0 mint no share host for sessions
-                  with a custom HTTP filter.
+                  share domain, whatever the session's HTTP filter. On the key's first shareable session this
+                  holds the global host (`<key>.<shareDomain>` or `<key>-<random>.<shareDomain>`), so older
+                  clients and `mirrord-share-ingress` instances keep routing the key-level link; on every
+                  later session under that key it holds the same per-service host as
+                  [`Self::service_share_host`]. A session with a custom filter also routes requests that
+                  carry the `baggage: mirrord-session=<key>` header share-ingress injects, so its own filter
+                  keeps working while the share link reaches the preview. `None` when share-ingress is not
+                  configured, or when running against an older operator that does not set this field.
+                  Operators before 3.198.0 mint no share host for sessions with a custom HTTP filter.
+
+                  For example, for key `pr-123` on `preview.example.com` with first session `web` and second
+                  session `api`, depending on `shareIngress.stableSlugs`:
+
+                  - `stableSlugs: true`, first session (`web`): `pr-123.preview.example.com` (paired with
+                    `serviceShareHost` `web--pr-123.preview.example.com`).
+                  - `stableSlugs: true`, second session (`api`): `api--pr-123.preview.example.com` (same as
+                    `serviceShareHost`).
+                  - `stableSlugs: false`, first session (`web`): `pr-123-a1b2c3.preview.example.com` (paired
+                    with `serviceShareHost` `web--pr-123-a1b2c3.preview.example.com`, sharing the same
+                    6-character suffix).
+                  - `stableSlugs: false`, second session (`api`): `api--pr-123-d4e5f6.preview.example.com`
+                    (same as `serviceShareHost`).
                 nullable: true
                 type: string
               sharePort:
                 description: |-
-                  Port that `mirrord-share-ingress` forwards `share_host` requests to, on the Service
+                  Port that `mirrord-share-ingress` forwards share-link requests to, on the Service
                   named after the target workload.
 
                   The session steals on container ports, which the Service may expose under different
@@ -8684,6 +8766,19 @@ spec:
                 minimum: 0.0
                 nullable: true
                 type: integer
+              shareViaOperator:
+                description: |-
+                  Whether `mirrord-share-ingress` sends `share_host` requests to the operator, which injects
+                  them into the preview, instead of to the Service named after the target workload, where the
+                  preview has to steal them.
+
+                  The operator writes it with the phase that makes the preview reachable, so share-ingress
+                  never routes to a preview whose path it doesn't know. It is `false` while a `mirrord exec`
+                  session pauses the preview, because the link then has to reach that session through the
+                  Service. `None` also means the Service, as with an older operator that does not set this
+                  field.
+                nullable: true
+                type: boolean
               startedAt:
                 description: Timestamp of when the operator started processing this session.
                 format: date-time

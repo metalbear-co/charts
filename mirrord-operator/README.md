@@ -130,6 +130,7 @@ free there:
 * 4980, the gateway of preview environments and Kafka branch relays, while `operator.previewEnv` is
   on (the default), and with `operator.kafkaSplitting` and `operator.kafkaBranching` on a workload
   cluster of a multi-cluster setup.
+* 4981, the share listener, with `operator.shareIngress.shareDomain`.
 * `operator.temporalProxy.port` (7233 by default), with `operator.temporalSplitting`.
 * 9000, the metrics endpoint, with `operator.metrics`.
 
@@ -139,13 +140,15 @@ keeps serving.
 
 #### Security
 
-On the host network, `operator.port`, 4980 (the gateway of previews and Kafka branch relays),
-`operator.temporalProxy.port` and 9000 (the metrics endpoint) can be reached on the IP address of
-every node that runs an operator pod, by anything that the node security group lets in. The Temporal
-proxy and the metrics endpoint don't authenticate their clients, and the Temporal proxy forwards
-requests with the operator's own Temporal credentials. So allow `operator.temporalProxy.port` and
-9000 in the node security group only from the places that need them. The preview environment
-gateway requires a client certificate.
+On the host network, `operator.port`, 4980 (the gateway of previews and Kafka branch relays), 4981
+(the share listener), `operator.temporalProxy.port` and 9000 (the metrics endpoint) can be reached
+on the IP address of every node that runs an operator pod, by anything that the node security group
+lets in. The share listener, the Temporal proxy and the metrics endpoint don't authenticate their
+clients. The share listener forwards requests to the applications of shared sessions and previews,
+and the Temporal proxy forwards requests with the operator's own Temporal credentials. So allow
+4981, `operator.temporalProxy.port` and 9000 in the node security group only from the places that
+need them; only `mirrord-share-ingress` needs 4981. The preview environment gateway requires a
+client certificate.
 
 ### SQS queue splitting
 

@@ -25,6 +25,11 @@ spec:
     port: 4980
     targetPort: db-tunnel
   {{- end }}
+  {{- if and .Values.operator.shareIngress .Values.operator.shareIngress.shareDomain }}
+  - name: share
+    port: 4981
+    targetPort: share
+  {{- end }}
   selector:
     app: mirrord-operator
     mirrord-operator-leader: "true"
