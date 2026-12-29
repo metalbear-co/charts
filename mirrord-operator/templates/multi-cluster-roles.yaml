@@ -286,8 +286,8 @@ rules:
   verbs:
   - get
   - list
-# The envoy port-forwards to branch DB pods, and to the brokers of Kafka branches, on the DEFAULT
-# cluster to serve those tunnels.
+# The envoy port-forwards to branch DB pods on the cluster that built them, and to the brokers of
+# Kafka branches on the DEFAULT cluster, to serve those tunnels.
 # Branch pod names are generated, so the grant cannot be pinned with resourceNames. This
 # credential is the ENVOY'S OWN and never leaves the primary operator's process - unlike the
 # retired branch-proxy design, no workload namespace ever holds it.
@@ -377,7 +377,7 @@ rules:
 {{- if or .Values.operator.pgBranching .Values.operator.mysqlBranching .Values.operator.mariadbBranching .Values.operator.dynamodbBranching .Values.operator.mongodbBranching .Values.operator.mssqlBranching .Values.operator.redisBranching .Values.operator.spannerBranching .Values.operator.clickhouseBranching .Values.operator.cockroachdbBranching .Values.operator.genericBranching .Values.operator.s3Branching .Values.operator.turbopufferBranching }}
 # The primary operator creates credential Secrets on the default cluster
 # when the mirrord config contains literal connection values and reads branch
-# credential Secrets when resolving branch env for preview replicas.
+# credential Secrets when resolving branch env for previews on other clusters.
 - apiGroups:
   - ""
   resources:

@@ -935,7 +935,7 @@ namespace, has the namespaced rules (see `operator-namespaced-role.yaml`).
   verbs:
   - get
   - create
-# When it is not the default cluster, its own pods reach branches through the tunnel like those of
+# The primary's own previews reach a branch of another cluster through the tunnel like those of
 # any other workload cluster. Its envoy then opens the tunnel to its own cluster, with the
 # operator's own ServiceAccount too. The upgrade is a GET on the collection path, which the
 # apiserver authorizes as `list`.

@@ -583,7 +583,7 @@ operator:
       # Which cluster builds a branch.
       #
       #   default-cluster (default) - always the DEFAULT cluster, so only a target that runs
-      #                               there can use a branch
+      #                               there gets a new branch
       #   target-cluster            - a cluster that has the target: the DEFAULT cluster when it
       #                               does, else the first one by name
       #
@@ -593,7 +593,8 @@ operator:
       # and of every cluster whose targets use branches. The target's namespace has to exist on
       # the default cluster too for a branch with literal values. The clusters that build branches
       # also need to reach the source database. A session runs from the cluster of its branches, so
-      # services that share a branch `id` have to run on one cluster.
+      # sessions that share a branch `id` need their targets on one cluster. A preview can use a
+      # branch of another cluster under either setting.
       #
       # A branch stays on the cluster that built it when this value changes.
       location: default-cluster
@@ -609,7 +610,8 @@ operator:
       #
       # A preview whose target the Default cluster does not have runs from the first cluster by
       # name that has it, which then takes the Default cluster's part below. With database
-      # branches it runs where they were built (`dbBranches.location` above).
+      # branches it runs where they were built (`dbBranches.location` above) when that cluster has
+      # the target, and otherwise reaches them through the primary.
       #
       # Queue-splitting previews apply their splits on every cluster with the target in BOTH
       # modes - so matched messages from anywhere keep reaching the preview either way, except
@@ -637,20 +639,21 @@ operator:
       #   - you want the smallest footprint: one pod, no DB tunnel
       mode: default-cluster
 
-      # Max concurrent branch-DB connections one workload cluster's replicas may hold open
-      # through the branch tunnel. For databases it applies with `mode: replicas` AND branching:
-      # replicas on non-default clusters reach branch DBs over the tunnel, and each live
-      # connection holds one stream plus one port-forward on the default cluster's apiserver.
+      # Max concurrent branch-DB connections one workload cluster's previews may hold open
+      # through the branch tunnel. Previews reach a branch DB of another cluster over the tunnel,
+      # as replicas with `mode: replicas` do and, in both modes, a preview whose target does not
+      # run where its branch was built. Each live connection holds one stream plus one
+      # port-forward on the apiserver of the branch's cluster.
       #
       # This caps CONNECTIONS, never previews or branches. Size it as
-      #   concurrently running branching previews x their app's DB pool size
+      #   pods of the cluster's running branching previews x their app's DB pool size x branches
       # (an idle preview holds none - its pods, and so its connections, are gone). Excess
       # opens are rejected and surface as DB connect failures the drivers retry. The stream
       # each running code sync replica holds to get its code doesn't count toward it.
       #
-      # The default suits roughly 25-50 concurrently connected replicas per cluster with
-      # typical pool sizes. Raising it trades more concurrent port-forwards on the default
-      # cluster's apiserver.
+      # The default is enough for 25 to 50 connected preview pods per cluster at pool sizes of 10
+      # to 5 and one branch each. Raising it trades more concurrent port-forwards on the apiserver of
+      # the branches' cluster.
       #
       # In both modes, the connections that a workload cluster's apps hold to the brokers of
       # Kafka branches on the Default cluster count toward it too, those of sessions included.
