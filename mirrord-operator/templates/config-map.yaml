@@ -123,7 +123,7 @@ data:
     */}}
     remoteSessionTimeoutSeconds: {{ .Values.operator.multiCluster.remoteSessionTimeoutSeconds | default .Values.operator.multiCluster.remoteSessionTimeoutSecs | default 300 }}
     sessionTtlSeconds: {{ .Values.operator.multiCluster.sessionTtlSeconds | default .Values.operator.multiCluster.sessionTtlSecs | default 60 }}
-    sessionSetupDeadlineSeconds: {{ .Values.operator.multiCluster.sessionSetupDeadlineSeconds | default 180 }}
+    sessionSetupDeadlineSeconds: {{ .Values.operator.multiCluster.sessionSetupDeadlineSeconds | default 480 }}
   {{- if .Values.operator.multiCluster.clusters }}
   clusters-config.yaml: |-
     clusters:

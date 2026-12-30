@@ -572,11 +572,12 @@ operator:
     # sessionTtlSeconds: 60
 
     # How long a multi-cluster session may wait for its first client connection (seconds).
-    # Defaults to 180.
+    # Defaults to 480.
     # A session is created on every cluster that has its target before any client connects, and
-    # setting it up can take a while when queue splitting waits for target pods to roll. Deleting
-    # a session also deletes its child sessions on those clusters, so this must outlast setup.
-    # sessionSetupDeadlineSeconds: 180
+    # setting it up can take a while when queue splitting waits for target pods to roll, or for the
+    # previous queue split of the target to shut down. Deleting a session also deletes its child
+    # sessions on those clusters, so this must outlast setup.
+    # sessionSetupDeadlineSeconds: 480
 
     # Database branches across the fleet. Set on the primary only.
     dbBranches:
@@ -907,11 +908,11 @@ operator:
   # sessionUnusedTtlSeconds: 30
 
   ## Controls how long (in seconds) a session may wait for its first client connection before it
-  ## is closed. Defaults to 180 seconds.
+  ## is closed. Defaults to 480 seconds.
   ## Raise this when setting up a session takes longer than the default, for example when queue
-  ## splitting waits for slow-rolling target pods, or when multi-cluster sessions are created
-  ## well before a client reaches each cluster.
-  # sessionSetupDeadlineSeconds: 180
+  ## splitting waits for slow-rolling target pods or for the target's previous queue split to shut
+  ## down, or when multi-cluster sessions are created well before a client reaches each cluster.
+  # sessionSetupDeadlineSeconds: 480
 
   ## Controls how long (in milliseconds) either side of a connected session - the client and the
   ## agent - may go without sending a message before the session is closed. The two are timed
