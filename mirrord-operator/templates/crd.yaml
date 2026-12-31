@@ -9369,6 +9369,7 @@ spec:
                     - flyway
                     - liquibase
                     - container
+                    - containerUpload
                     type: string
                 required:
                 - flavor
@@ -12422,7 +12423,26 @@ spec:
                           nullable: true
                           type: array
                         topic:
-                          description: Topic name (Kafka, Azure Service Bus, GCP Pub/Sub).
+                          description: |-
+                            Topic name (Kafka, Azure Service Bus, GCP Pub/Sub).
+
+                            A Kafka value that starts with `^` is a regular expression, as in librdkafka's
+                            `subscribe()`: a POSIX extended expression that may match anywhere in the topic name. The
+                            split covers every topic of the cluster it matches, and points the app at an expression
+                            matching their temporary topics. At least one topic must match when the split starts. The
+                            operator looks for new topics every 30 seconds while the split runs, and adds those that
+                            match to the split. A matched topic that is deleted meanwhile is no longer read, and the
+                            split goes on with the others.
+
+                            Two kinds of split keep the topics they started with: that of a Kafka Streams app, and that
+                            of queues in different consumer groups that read the topic from the same place in a mounted
+                            file. The app picks up a topic created while such a split runs once the split ends, from
+                            where its `auto.offset.reset` says, so with `latest` it skips what was sent before that.
+                            Deleting a matched topic can end such a split.
+
+                            The operator's Kafka user needs the `Describe` permission on every topic the expression
+                            matches. Kafka leaves the others out of the list the operator matches against, so they are
+                            not split, and the app stops reading them until the split ends.
                           items:
                             description: |-
                               Reference to a value in the target pod's template: an environment variable,
